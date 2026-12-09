@@ -99,3 +99,39 @@ export async function fetchJobApplicants(jobId: string): Promise<JobApplicantRes
 export async function fetchMyJobApplications(): Promise<AppliedJobResponse[]> {
   return apiRequest('/jobs/applications/me');
 }
+
+export type JobStatus = 'OPEN' | 'CLOSED';
+export type CompanyApplicationAction = 'SHORTLISTED' | 'REJECTED' | 'HIRED';
+
+export async function updateJob(jobId: string, payload: JobPostPayload): Promise<JobPostResponse> {
+  return apiRequest(`/jobs/${jobId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function updateJobStatus(jobId: string, status: JobStatus): Promise<JobPostResponse> {
+  return apiRequest(`/jobs/${jobId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status })
+  });
+}
+
+export async function deleteJob(jobId: string): Promise<void> {
+  await apiRequest(`/jobs/${jobId}`, { method: 'DELETE' });
+}
+
+export async function updateApplicationStatus(
+  jobId: string,
+  applicationId: string,
+  status: CompanyApplicationAction
+): Promise<JobApplicantResponse> {
+  return apiRequest(`/jobs/${jobId}/applications/${applicationId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status })
+  });
+}
+
+export async function withdrawApplication(applicationId: string): Promise<AppliedJobResponse> {
+  return apiRequest(`/jobs/applications/${applicationId}/withdraw`, { method: 'POST' });
+}

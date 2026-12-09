@@ -3,14 +3,20 @@ import { Link } from 'react-router-dom';
 import {
   AppliedJobResponse,
   applyForJob,
+  CompanyApplicationAction,
   createJob,
   CvRequirement,
+  deleteJob,
   fetchJobApplicants,
   fetchJobs,
   fetchMyJobApplications,
   JobApplicantResponse,
   JobPostPayload,
-  JobPostResponse
+  JobPostResponse,
+  updateApplicationStatus,
+  updateJob,
+  updateJobStatus,
+  withdrawApplication
 } from '../api/jobs';
 import { useAuth } from '../context/AuthContext';
 import { fetchActiveAds, type ActiveAdResponse } from '../api/ads';
@@ -69,6 +75,42 @@ const cvRequirementLabels: Record<CvRequirement, string> = {
   OPTIONAL: 'Optional',
   NOT_REQUIRED: 'Not Required'
 };
+
+const applicationStatusLabels: Record<string, string> = {
+  SUBMITTED: 'Submitted',
+  SHORTLISTED: 'Shortlisted',
+  REJECTED: 'Rejected',
+  HIRED: 'Hired',
+  WITHDRAWN: 'Withdrawn'
+};
+
+// Mirrors the backend's allowed company moves (JobPostController.canCompanyMove).
+const companyActionsByStatus: Record<string, { status: CompanyApplicationAction; label: string }[]> = {
+  SUBMITTED: [
+    { status: 'SHORTLISTED', label: 'Shortlist' },
+    { status: 'HIRED', label: 'Hire' },
+    { status: 'REJECTED', label: 'Reject' }
+  ],
+  SHORTLISTED: [
+    { status: 'HIRED', label: 'Hire' },
+    { status: 'REJECTED', label: 'Reject' }
+  ]
+};
+
+const canWithdraw = (status: string) => status === 'SUBMITTED' || status === 'SHORTLISTED';
+
+const toFormState = (job: JobPostResponse): JobFormState => ({
+  title: job.title ?? '',
+  description: job.description ?? '',
+  category: job.category ?? '',
+  sector: job.sector ?? '',
+  location: job.location ?? '',
+  hoursPerWeek: job.hoursPerWeek != null ? String(job.hoursPerWeek) : '',
+  hourlyRate: job.hourlyRate != null ? String(job.hourlyRate) : '',
+  contractType: job.contractType ?? '',
+  contractDuration: job.contractDuration ?? '',
+  cvRequirement: job.cvRequirement ?? 'NOT_REQUIRED'
+});
 
 const readFileAsDataUrl = (file: File): Promise<string> => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -192,6 +234,8 @@ export default function Jobs() {
   const [adsLoading, setAdsLoading] = useState(false);
   const [contractTypes, setContractTypes] = useState<string[]>([]);
   const [companySectors, setCompanySectors] = useState<string[]>([]);
+  const [editingJobId, setEditingJobId] = useState<string | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
 
   const canCreate = user?.role === 'COMPANY' || user?.role === 'ADMIN';
   const canViewApplicants = user?.role === 'COMPANY';
@@ -339,12 +383,18 @@ export default function Jobs() {
     };
 
     try {
-      await createJob(payload);
+      if (editingJobId) {
+        await updateJob(editingJobId, payload);
+        setEditingJobId(null);
+        setFormSuccess('Job updated.');
+      } else {
+        await createJob(payload);
+        setFormSuccess('Job posted successfully.');
+      }
       setForm(initialForm);
-      setFormSuccess('Job posted successfully.');
       await loadJobs(filters);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create job post.';
+      const message = err instanceof Error ? err.message : 'Failed to save job post.';
       setFormError(message);
     }
   };
@@ -413,6 +463,75 @@ export default function Jobs() {
     }
   };
 
+  const handleStartEdit = (job: JobPostResponse) => {
+    setEditingJobId(job.id);
+    setForm(toFormState(job));
+    setFormError(null);
+    setFormSuccess(null);
+    document.getElementById('jobTitle')?.focus();
+  };
+
+  const handleCancelEdit = () => {
+    setEditingJobId(null);
+    setForm(initialForm);
+    setFormError(null);
+  };
+
+  const runAction = async (actionId: string, action: () => Promise<void>, fallbackError: string) => {
+    setError(null);
+    setApplicationNotice(null);
+    setBusyActionId(actionId);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : fallbackError);
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleToggleJobStatus = (job: JobPostResponse) => runAction(job.id, async () => {
+    const updated = await updateJobStatus(job.id, job.status === 'OPEN' ? 'CLOSED' : 'OPEN');
+    setJobs((prev) => prev.map((existing) => (existing.id === job.id ? updated : existing)));
+  }, 'Failed to update job status.');
+
+  const handleDeleteJob = (job: JobPostResponse) => {
+    if (!window.confirm(`Delete "${job.title}"? This cannot be undone.`)) {
+      return;
+    }
+    return runAction(job.id, async () => {
+      await deleteJob(job.id);
+      setJobs((prev) => prev.filter((existing) => existing.id !== job.id));
+      if (editingJobId === job.id) {
+        handleCancelEdit();
+      }
+    }, 'Failed to delete job.');
+  };
+
+  const handleApplicantAction = (applicant: JobApplicantResponse, status: CompanyApplicationAction) =>
+    runAction(applicant.applicationId, async () => {
+      const updated = await updateApplicationStatus(applicant.jobId, applicant.applicationId, status);
+      setApplicantsByJobId((prev) => ({
+        ...prev,
+        [applicant.jobId]: (prev[applicant.jobId] ?? []).map((existing) => (
+          existing.applicationId === applicant.applicationId ? updated : existing
+        ))
+      }));
+    }, 'Failed to update application.');
+
+  const handleWithdraw = (application: AppliedJobResponse) => {
+    if (!window.confirm(`Withdraw your application for "${application.job.title}"? You cannot apply to this job again.`)) {
+      return;
+    }
+    return runAction(application.applicationId, async () => {
+      const updated = await withdrawApplication(application.applicationId);
+      setAppliedJobs((prev) => prev.map((existing) => (
+        existing.applicationId === application.applicationId ? updated : existing
+      )));
+      setApplicationNotice('Application withdrawn.');
+    }, 'Failed to withdraw application.');
+  };
+
   if (!user) {
     return (
       <div className="container">
@@ -436,7 +555,7 @@ export default function Jobs() {
           <p>Discover part-time opportunities and job provider postings.</p>
         </div>
         <div className="jobs-summary">
-          {loading ? 'Loading jobs...' : `${jobs.length} open roles`}
+          {loading ? 'Loading jobs...' : `${jobs.length} ${canViewApplicants ? 'jobs' : 'open roles'}`}
         </div>
       </div>
 
@@ -562,12 +681,24 @@ export default function Jobs() {
                   </div>
                   <div>
                     <span className="job-meta__label">Status</span>
-                    <span>{application.status}</span>
+                    <span>{applicationStatusLabels[application.status] ?? application.status}</span>
                   </div>
                   <div>
                     <span className="job-meta__label">CV</span>
                     <span>{application.cvUploaded ? 'Uploaded' : 'Not uploaded'}</span>
                   </div>
+                  {canWithdraw(application.status) && (
+                    <div>
+                      <button
+                        className="button button--ghost"
+                        type="button"
+                        disabled={busyActionId === application.applicationId}
+                        onClick={() => handleWithdraw(application)}
+                      >
+                        {busyActionId === application.applicationId ? 'Withdrawing...' : 'Withdraw'}
+                      </button>
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
@@ -595,7 +726,10 @@ export default function Jobs() {
               <article key={job.id} className="job-card">
                 <div className="job-card__header">
                   <div>
-                    <h3>{job.title}</h3>
+                    <h3>
+                      {job.title}
+                      {job.status === 'CLOSED' && <span className="job-tag" style={{ marginLeft: '0.5rem' }}>Closed</span>}
+                    </h3>
                     <p className="job-company">{job.companyName}</p>
                   </div>
                   <span className="job-date">{formatDate(job.createdAt)}</span>
@@ -671,6 +805,25 @@ export default function Jobs() {
                           ? 'Hide applicants'
                           : 'View applicants'}
                     </button>
+                    <button className="button button--ghost" type="button" onClick={() => handleStartEdit(job)}>
+                      Edit
+                    </button>
+                    <button
+                      className="button button--ghost"
+                      type="button"
+                      disabled={busyActionId === job.id}
+                      onClick={() => handleToggleJobStatus(job)}
+                    >
+                      {job.status === 'OPEN' ? 'Close job' : 'Reopen job'}
+                    </button>
+                    <button
+                      className="button button--ghost"
+                      type="button"
+                      disabled={busyActionId === job.id}
+                      onClick={() => handleDeleteJob(job)}
+                    >
+                      Delete
+                    </button>
                   </div>
                 )}
                 {canViewApplicants && expandedApplicantsJobId === job.id && (
@@ -687,7 +840,10 @@ export default function Jobs() {
                             <h4>{applicant.fullName || 'Unnamed applicant'}</h4>
                             <p>{applicant.profession || 'Profession not specified'}</p>
                           </div>
-                          <span className="job-date">{formatDate(applicant.appliedAt)}</span>
+                          <div>
+                            <span className="job-tag">{applicationStatusLabels[applicant.status] ?? applicant.status}</span>
+                            <span className="job-date"> {formatDate(applicant.appliedAt)}</span>
+                          </div>
                         </div>
                         <div className="job-meta">
                           <div>
@@ -724,6 +880,17 @@ export default function Jobs() {
                           ) : (
                             <span className="job-date">No CV uploaded</span>
                           )}
+                          {(companyActionsByStatus[applicant.status] ?? []).map((action) => (
+                            <button
+                              key={action.status}
+                              className={action.status === 'REJECTED' ? 'button button--ghost' : 'button'}
+                              type="button"
+                              disabled={busyActionId === applicant.applicationId}
+                              onClick={() => handleApplicantAction(applicant, action.status)}
+                            >
+                              {action.label}
+                            </button>
+                          ))}
                         </div>
                       </article>
                     ))}
@@ -737,8 +904,12 @@ export default function Jobs() {
         {canCreate && (
           <aside className="jobs-sidebar">
             <div className="panel">
-              <h3>Post a job</h3>
-              <p>Job provider accounts can list open roles for job seekers.</p>
+              <h3>{editingJobId ? 'Edit job' : 'Post a job'}</h3>
+              <p>
+                {editingJobId
+                  ? 'Update the details of your job post.'
+                  : 'Job provider accounts can list open roles for job seekers.'}
+              </p>
               {formError && <div className="notice notice--error">{formError}</div>}
               {formSuccess && <div className="notice">{formSuccess}</div>}
               <form className="jobs-form" onSubmit={handleCreate}>
@@ -855,7 +1026,12 @@ export default function Jobs() {
                     <option value="NOT_REQUIRED">Not Required</option>
                   </select>
                 </div>
-                <button className="button" type="submit">Publish Job</button>
+                <button className="button" type="submit">{editingJobId ? 'Save changes' : 'Publish Job'}</button>
+                {editingJobId && (
+                  <button className="button button--ghost" type="button" onClick={handleCancelEdit}>
+                    Cancel
+                  </button>
+                )}
               </form>
             </div>
           </aside>
