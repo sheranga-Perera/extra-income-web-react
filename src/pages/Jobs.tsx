@@ -845,6 +845,9 @@ export default function Jobs() {
                             <span className="job-date"> {formatDate(applicant.appliedAt)}</span>
                           </div>
                         </div>
+                        {applicant.status === 'WITHDRAWN' ? (
+                          <p className="job-date">Contact details hidden — this applicant withdrew.</p>
+                        ) : (
                         <div className="job-meta">
                           <div>
                             <span className="job-meta__label">Phone</span>
@@ -859,6 +862,7 @@ export default function Jobs() {
                             <span>{applicant.location || 'Not provided'}</span>
                           </div>
                         </div>
+                        )}
                         {applicant.skills && (
                           <div className="job-tags">
                             {applicant.skills.split(',').map((skill) => skill.trim()).filter(Boolean).map((skill) => (
@@ -877,7 +881,7 @@ export default function Jobs() {
                             >
                               View CV
                             </a>
-                          ) : (
+                          ) : applicant.status !== 'WITHDRAWN' && (
                             <span className="job-date">No CV uploaded</span>
                           )}
                           {(companyActionsByStatus[applicant.status] ?? []).map((action) => (
