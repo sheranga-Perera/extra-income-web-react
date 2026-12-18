@@ -19,6 +19,7 @@ import {
   withdrawApplication
 } from '../api/jobs';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 import { fetchActiveAds, type ActiveAdResponse } from '../api/ads';
 import { fetchCompanySectors, fetchJobContractTypes } from '../api/metadata';
 
@@ -212,6 +213,7 @@ const normalizeExternalUrl = (value?: string | null) => {
 
 export default function Jobs() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const [jobs, setJobs] = useState<JobPostResponse[]>([]);
   const [filters, setFilters] = useState<JobFilters>(initialFilters);
   const [form, setForm] = useState<JobFormState>(initialForm);
@@ -260,7 +262,7 @@ export default function Jobs() {
       });
       setJobs(data);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load jobs.';
+      const message = err instanceof Error ? err.message : t('Failed to load jobs.');
       setError(message);
     } finally {
       setLoading(false);
@@ -279,7 +281,7 @@ export default function Jobs() {
       const data = await fetchMyJobApplications();
       setAppliedJobs(data);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load applied jobs.';
+      const message = err instanceof Error ? err.message : t('Failed to load applied jobs.');
       setAppliedJobsError(message);
     } finally {
       setAppliedJobsLoading(false);
@@ -308,7 +310,7 @@ export default function Jobs() {
         setContractTypes(contractTypeData);
         setCompanySectors(sectorData);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load job metadata.'));
+      .catch((err) => setError(err instanceof Error ? err.message : t('Failed to load job metadata.')));
   }, []);
 
   useEffect(() => {
@@ -321,7 +323,7 @@ export default function Jobs() {
     fetchActiveAds()
       .then((data) => setAds(data))
       .catch((err) => {
-        setAdsError(err instanceof Error ? err.message : 'Failed to load ads.');
+        setAdsError(err instanceof Error ? err.message : t('Failed to load ads.'));
       })
       .finally(() => setAdsLoading(false));
   }, [user, showAds]);
@@ -348,12 +350,12 @@ export default function Jobs() {
     setFormSuccess(null);
 
     if (!user) {
-      setFormError('Login required to create a job.');
+      setFormError(t('Login required to create a job.'));
       return;
     }
 
     if (!canCreate) {
-      setFormError('Only job provider accounts can post jobs.');
+      setFormError(t('Only job provider accounts can post jobs.'));
       return;
     }
 
@@ -361,11 +363,15 @@ export default function Jobs() {
     const rate = parsePositiveNumber(form.hourlyRate);
 
     if (!form.title.trim() || !form.description.trim() || !form.contractDuration.trim()) {
-      setFormError('Title, description, and contract duration are required.');
+      setFormError(t('Title, description, and contract duration are required.'));
       return;
     }
     if (hours === null || rate === null) {
-      setFormError('Hours per week and hourly rate must be positive numbers.');
+      setFormError(t('Hours per week and hourly rate must be positive numbers.'));
+      return;
+    }
+    if (hours > 168) {
+      setFormError(t('Hours per week must be between 1 and 168.'));
       return;
     }
 
@@ -386,26 +392,26 @@ export default function Jobs() {
       if (editingJobId) {
         await updateJob(editingJobId, payload);
         setEditingJobId(null);
-        setFormSuccess('Job updated.');
+        setFormSuccess(t('Job updated.'));
       } else {
         await createJob(payload);
-        setFormSuccess('Job posted successfully.');
+        setFormSuccess(t('Job posted successfully.'));
       }
       setForm(initialForm);
       await loadJobs(filters);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save job post.';
+      const message = err instanceof Error ? err.message : t('Failed to save job post.');
       setFormError(message);
     }
   };
 
   const handleApply = async (job: JobPostResponse) => {
     if (!user) {
-      setError('Login required to apply for jobs.');
+      setError(t('Login required to apply for jobs.'));
       return;
     }
     if (!canApply) {
-      setError('Only individual accounts can apply for jobs.');
+      setError(t('Only individual accounts can apply for jobs.'));
       return;
     }
 
@@ -416,7 +422,7 @@ export default function Jobs() {
       const cvRequirement = job.cvRequirement ?? 'NOT_REQUIRED';
       const cvFile = applicationCvFiles[job.id] ?? null;
       if (cvRequirement === 'REQUIRED' && !cvFile) {
-        setError('Upload your CV before applying for this job.');
+        setError(t('Upload your CV before applying for this job.'));
         return;
       }
 
@@ -426,10 +432,10 @@ export default function Jobs() {
         existingJob.id === job.id ? { ...existingJob, applied: true } : existingJob
       )));
       setApplicationCvFiles((prev) => ({ ...prev, [job.id]: null }));
-      setApplicationNotice('Application submitted.');
+      setApplicationNotice(t('Application submitted.'));
       await loadMyApplications();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to apply for job.';
+      const message = err instanceof Error ? err.message : t('Failed to apply for job.');
       setError(message);
     } finally {
       setApplyingJobId(null);
@@ -456,7 +462,7 @@ export default function Jobs() {
       const data = await fetchJobApplicants(jobId);
       setApplicantsByJobId((prev) => ({ ...prev, [jobId]: data }));
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load applicants.';
+      const message = err instanceof Error ? err.message : t('Failed to load applicants.');
       setApplicantsError(message);
     } finally {
       setApplicantsLoadingJobId(null);
@@ -493,10 +499,10 @@ export default function Jobs() {
   const handleToggleJobStatus = (job: JobPostResponse) => runAction(job.id, async () => {
     const updated = await updateJobStatus(job.id, job.status === 'OPEN' ? 'CLOSED' : 'OPEN');
     setJobs((prev) => prev.map((existing) => (existing.id === job.id ? updated : existing)));
-  }, 'Failed to update job status.');
+  }, t('Failed to update job status.'));
 
   const handleDeleteJob = (job: JobPostResponse) => {
-    if (!window.confirm(`Delete "${job.title}"? This cannot be undone.`)) {
+    if (!window.confirm(t('Delete "{title}"? This cannot be undone.', { title: job.title }))) {
       return;
     }
     return runAction(job.id, async () => {
@@ -505,7 +511,7 @@ export default function Jobs() {
       if (editingJobId === job.id) {
         handleCancelEdit();
       }
-    }, 'Failed to delete job.');
+    }, t('Failed to delete job.'));
   };
 
   const handleApplicantAction = (applicant: JobApplicantResponse, status: CompanyApplicationAction) =>
@@ -517,10 +523,10 @@ export default function Jobs() {
           existing.applicationId === applicant.applicationId ? updated : existing
         ))
       }));
-    }, 'Failed to update application.');
+    }, t('Failed to update application.'));
 
   const handleWithdraw = (application: AppliedJobResponse) => {
-    if (!window.confirm(`Withdraw your application for "${application.job.title}"? You cannot apply to this job again.`)) {
+    if (!window.confirm(t('Withdraw your application for "{title}"? You cannot apply to this job again.', { title: application.job.title }))) {
       return;
     }
     return runAction(application.applicationId, async () => {
@@ -528,19 +534,19 @@ export default function Jobs() {
       setAppliedJobs((prev) => prev.map((existing) => (
         existing.applicationId === application.applicationId ? updated : existing
       )));
-      setApplicationNotice('Application withdrawn.');
-    }, 'Failed to withdraw application.');
+      setApplicationNotice(t('Application withdrawn.'));
+    }, t('Failed to withdraw application.'));
   };
 
   if (!user) {
     return (
       <div className="container">
         <div className="panel">
-          <h2>Job Feed</h2>
-          <p>Login is required to browse job posts.</p>
+          <h2>{t('Job Feed')}</h2>
+          <p>{t('Login is required to browse job posts.')}</p>
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link className="button" to="/login">Login</Link>
-            <Link className="button button--ghost" to="/">Back to Home</Link>
+            <Link className="button" to="/login">{t('Login')}</Link>
+            <Link className="button button--ghost" to="/">{t('Back to Home')}</Link>
           </div>
         </div>
       </div>
@@ -551,80 +557,80 @@ export default function Jobs() {
     <div className="container">
       <div className="jobs-header">
         <div>
-          <h2>Job Feed</h2>
-          <p>Discover part-time opportunities and job provider postings.</p>
+          <h2>{t('Job Feed')}</h2>
+          <p>{t('Discover part-time opportunities and job provider postings.')}</p>
         </div>
         <div className="jobs-summary">
-          {loading ? 'Loading jobs...' : `${jobs.length} ${canViewApplicants ? 'jobs' : 'open roles'}`}
+          {loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobs.length })}
         </div>
       </div>
 
       <form className="panel jobs-search" onSubmit={handleSearch}>
         <div className="jobs-search__fields">
           <div className="field">
-            <label htmlFor="jobQuery">Search</label>
+            <label htmlFor="jobQuery">{t('Search')}</label>
             <input
               id="jobQuery"
-              placeholder="Search by title, job provider, or description"
+              placeholder={t('Search by title, job provider, or description')}
               value={filters.q}
               onChange={(event) => setFilters((prev) => ({ ...prev, q: event.target.value }))}
             />
           </div>
           <div className="field">
-            <label htmlFor="jobCategory">Category</label>
+            <label htmlFor="jobCategory">{t('Category')}</label>
             <input
               id="jobCategory"
-              placeholder="Education, Food, Transport..."
+              placeholder={t('Education, Food, Transport...')}
               value={filters.category}
               onChange={(event) => setFilters((prev) => ({ ...prev, category: event.target.value }))}
             />
           </div>
           <div className="field">
-            <label htmlFor="jobSector">Sector</label>
+            <label htmlFor="jobSector">{t('Sector')}</label>
             <select
               id="jobSector"
               value={filters.sector}
               onChange={(event) => setFilters((prev) => ({ ...prev, sector: event.target.value }))}
             >
-              <option value="">All sectors</option>
+              <option value="">{t('All sectors')}</option>
               {companySectors.map((sector) => (
                 <option key={sector} value={sector}>{sector}</option>
               ))}
             </select>
           </div>
           <div className="field">
-            <label htmlFor="jobLocation">Location</label>
+            <label htmlFor="jobLocation">{t('Location')}</label>
             <input
               id="jobLocation"
-              placeholder="Colombo, Kandy, Galle"
+              placeholder={t('Colombo, Kandy, Galle')}
               value={filters.location}
               onChange={(event) => setFilters((prev) => ({ ...prev, location: event.target.value }))}
             />
           </div>
           <div className="field">
-            <label htmlFor="jobContractType">Contract type</label>
+            <label htmlFor="jobContractType">{t('Contract type')}</label>
             <select
               id="jobContractType"
               value={filters.contractType}
               onChange={(event) => setFilters((prev) => ({ ...prev, contractType: event.target.value }))}
             >
-              <option value="">All contract types</option>
+              <option value="">{t('All contract types')}</option>
               {contractTypes.map((contractType) => (
                 <option key={contractType} value={contractType}>{contractType}</option>
               ))}
             </select>
           </div>
           <div className="field">
-            <label htmlFor="jobContractDuration">Contract duration</label>
+            <label htmlFor="jobContractDuration">{t('Contract duration')}</label>
             <input
               id="jobContractDuration"
-              placeholder="3 months"
+              placeholder={t('3 months')}
               value={filters.contractDuration}
               onChange={(event) => setFilters((prev) => ({ ...prev, contractDuration: event.target.value }))}
             />
           </div>
           <div className="field">
-            <label htmlFor="jobMinRate">Hourly rate min (LKR)</label>
+            <label htmlFor="jobMinRate">{t('Hourly rate min (LKR)')}</label>
             <input
               id="jobMinRate"
               type="number"
@@ -635,7 +641,7 @@ export default function Jobs() {
             />
           </div>
           <div className="field">
-            <label htmlFor="jobMaxRate">Hourly rate max (LKR)</label>
+            <label htmlFor="jobMaxRate">{t('Hourly rate max (LKR)')}</label>
             <input
               id="jobMaxRate"
               type="number"
@@ -647,8 +653,8 @@ export default function Jobs() {
           </div>
         </div>
         <div className="jobs-search__actions">
-          <button className="button" type="submit">Search</button>
-          <button className="button button--ghost" type="button" onClick={handleClear}>Clear</button>
+          <button className="button" type="submit">{t('Search')}</button>
+          <button className="button button--ghost" type="button" onClick={handleClear}>{t('Clear')}</button>
         </div>
       </form>
 
@@ -656,16 +662,16 @@ export default function Jobs() {
         <section className="panel applications-panel">
           <div className="applications-panel__header">
             <div>
-              <h3>My applications</h3>
-              <p>Jobs you have already applied for.</p>
+              <h3>{t('My applications')}</h3>
+              <p>{t('Jobs you have already applied for.')}</p>
             </div>
             <span className="jobs-summary">
-              {appliedJobsLoading ? 'Loading...' : `${appliedJobs.length} applications`}
+              {appliedJobsLoading ? t('Loading...') : t('{count} applications', { count: appliedJobs.length })}
             </span>
           </div>
-          {appliedJobsError && <div className="notice notice--error">{appliedJobsError}</div>}
+          {appliedJobsError && <div className="notice notice--error">{t(appliedJobsError)}</div>}
           {!appliedJobsLoading && appliedJobs.length === 0 && !appliedJobsError && (
-            <div className="notice">You have not applied for any jobs yet.</div>
+            <div className="notice">{t('You have not applied for any jobs yet.')}</div>
           )}
           {appliedJobs.length > 0 && (
             <div className="applications-list">
@@ -676,16 +682,16 @@ export default function Jobs() {
                     <p>{application.job.companyName}</p>
                   </div>
                   <div>
-                    <span className="job-meta__label">Applied</span>
+                    <span className="job-meta__label">{t('Applied')}</span>
                     <span>{formatDate(application.appliedAt)}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">Status</span>
-                    <span>{applicationStatusLabels[application.status] ?? application.status}</span>
+                    <span className="job-meta__label">{t('Status')}</span>
+                    <span>{t(applicationStatusLabels[application.status] ?? application.status)}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">CV</span>
-                    <span>{application.cvUploaded ? 'Uploaded' : 'Not uploaded'}</span>
+                    <span className="job-meta__label">{t('CV')}</span>
+                    <span>{application.cvUploaded ? t('Uploaded') : t('Not uploaded')}</span>
                   </div>
                   {canWithdraw(application.status) && (
                     <div>
@@ -695,7 +701,7 @@ export default function Jobs() {
                         disabled={busyActionId === application.applicationId}
                         onClick={() => handleWithdraw(application)}
                       >
-                        {busyActionId === application.applicationId ? 'Withdrawing...' : 'Withdraw'}
+                        {busyActionId === application.applicationId ? t('Withdrawing...') : t('Withdraw')}
                       </button>
                     </div>
                   )}
@@ -708,12 +714,12 @@ export default function Jobs() {
 
       <div className="jobs-layout">
         <section className="jobs-feed">
-          {error && <div className="notice notice--error">{error}</div>}
+          {error && <div className="notice notice--error">{t(error)}</div>}
           {applicationNotice && <div className="notice">{applicationNotice}</div>}
           {!loading && jobs.length === 0 && (
             <div className="panel jobs-empty">
-              <h3>No matching jobs</h3>
-              <p>Try adjusting your search filters.</p>
+              <h3>{t('No matching jobs')}</h3>
+              <p>{t('Try adjusting your search filters.')}</p>
             </div>
           )}
           {jobs.map((job) => {
@@ -728,7 +734,7 @@ export default function Jobs() {
                   <div>
                     <h3>
                       {job.title}
-                      {job.status === 'CLOSED' && <span className="job-tag" style={{ marginLeft: '0.5rem' }}>Closed</span>}
+                      {job.status === 'CLOSED' && <span className="job-tag" style={{ marginLeft: '0.5rem' }}>{t('Closed')}</span>}
                     </h3>
                     <p className="job-company">{job.companyName}</p>
                   </div>
@@ -737,23 +743,23 @@ export default function Jobs() {
                 <p className="job-description">{job.description}</p>
                 <div className="job-meta">
                   <div>
-                    <span className="job-meta__label">Hours per week</span>
-                    <span>{job.hoursPerWeek ?? 'Not set'}</span>
+                    <span className="job-meta__label">{t('Hours per week')}</span>
+                    <span>{job.hoursPerWeek ?? t('Not set')}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">Hourly rate</span>
-                    <span>{formatMoney(job.hourlyRate)}</span>
+                    <span className="job-meta__label">{t('Hourly rate')}</span>
+                    <span>{t(formatMoney(job.hourlyRate))}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">Contract</span>
+                    <span className="job-meta__label">{t('Contract')}</span>
                     <span>
                       {job.contractType ? `${job.contractType} • ` : ''}
                       {job.contractDuration}
                     </span>
                   </div>
                   <div>
-                    <span className="job-meta__label">CV</span>
-                    <span>{cvRequirementLabels[cvRequirement]}</span>
+                    <span className="job-meta__label">{t('CV')}</span>
+                    <span>{t(cvRequirementLabels[cvRequirement])}</span>
                   </div>
                 </div>
                 {tags.length > 0 && (
@@ -768,7 +774,7 @@ export default function Jobs() {
                     {showCvUpload && (
                       <div className="field job-card__cv-field">
                         <label htmlFor={`job-cv-${job.id}`}>
-                          CV {cvRequirement === 'REQUIRED' ? '(required)' : '(optional)'}
+                          {cvRequirement === 'REQUIRED' ? t('CV (required)') : t('CV (optional)')}
                         </label>
                         <input
                           id={`job-cv-${job.id}`}
@@ -787,7 +793,7 @@ export default function Jobs() {
                       disabled={isApplied || isApplying}
                       onClick={() => handleApply(job)}
                     >
-                      {isApplied ? 'Applied' : isApplying ? 'Applying...' : 'Apply'}
+                      {isApplied ? t('Applied') : isApplying ? t('Applying...') : t('Apply')}
                     </button>
                   </div>
                 )}
@@ -800,13 +806,13 @@ export default function Jobs() {
                       onClick={() => handleToggleApplicants(job.id)}
                     >
                       {applicantsLoadingJobId === job.id
-                        ? 'Loading applicants...'
+                        ? t('Loading applicants...')
                         : expandedApplicantsJobId === job.id
-                          ? 'Hide applicants'
-                          : 'View applicants'}
+                          ? t('Hide applicants')
+                          : t('View applicants')}
                     </button>
                     <button className="button button--ghost" type="button" onClick={() => handleStartEdit(job)}>
-                      Edit
+                      {t('Edit')}
                     </button>
                     <button
                       className="button button--ghost"
@@ -814,7 +820,7 @@ export default function Jobs() {
                       disabled={busyActionId === job.id}
                       onClick={() => handleToggleJobStatus(job)}
                     >
-                      {job.status === 'OPEN' ? 'Close job' : 'Reopen job'}
+                      {job.status === 'OPEN' ? t('Close job') : t('Reopen job')}
                     </button>
                     <button
                       className="button button--ghost"
@@ -822,44 +828,44 @@ export default function Jobs() {
                       disabled={busyActionId === job.id}
                       onClick={() => handleDeleteJob(job)}
                     >
-                      Delete
+                      {t('Delete')}
                     </button>
                   </div>
                 )}
                 {canViewApplicants && expandedApplicantsJobId === job.id && (
                   <div className="applicants-panel">
-                    {applicantsError && <div className="notice notice--error">{applicantsError}</div>}
-                    {applicantsLoadingJobId === job.id && <div className="notice">Loading applicants...</div>}
+                    {applicantsError && <div className="notice notice--error">{t(applicantsError)}</div>}
+                    {applicantsLoadingJobId === job.id && <div className="notice">{t('Loading applicants...')}</div>}
                     {applicantsByJobId[job.id]?.length === 0 && applicantsLoadingJobId !== job.id && (
-                      <div className="notice">No applicants yet.</div>
+                      <div className="notice">{t('No applicants yet.')}</div>
                     )}
                     {applicantsByJobId[job.id]?.map((applicant) => (
                       <article key={applicant.applicationId} className="applicant-card">
                         <div className="applicant-card__header">
                           <div>
-                            <h4>{applicant.fullName || 'Unnamed applicant'}</h4>
-                            <p>{applicant.profession || 'Profession not specified'}</p>
+                            <h4>{applicant.fullName || t('Unnamed applicant')}</h4>
+                            <p>{applicant.profession || t('Profession not specified')}</p>
                           </div>
                           <div>
-                            <span className="job-tag">{applicationStatusLabels[applicant.status] ?? applicant.status}</span>
+                            <span className="job-tag">{t(applicationStatusLabels[applicant.status] ?? applicant.status)}</span>
                             <span className="job-date"> {formatDate(applicant.appliedAt)}</span>
                           </div>
                         </div>
                         {applicant.status === 'WITHDRAWN' ? (
-                          <p className="job-date">Contact details hidden — this applicant withdrew.</p>
+                          <p className="job-date">{t('Contact details hidden — this applicant withdrew.')}</p>
                         ) : (
                         <div className="job-meta">
                           <div>
-                            <span className="job-meta__label">Phone</span>
-                            <span>{applicant.phone || 'Not provided'}</span>
+                            <span className="job-meta__label">{t('Phone')}</span>
+                            <span>{applicant.phone || t('Not provided')}</span>
                           </div>
                           <div>
-                            <span className="job-meta__label">Email</span>
-                            <span>{applicant.email || 'Not provided'}</span>
+                            <span className="job-meta__label">{t('Email')}</span>
+                            <span>{applicant.email || t('Not provided')}</span>
                           </div>
                           <div>
-                            <span className="job-meta__label">Location</span>
-                            <span>{applicant.location || 'Not provided'}</span>
+                            <span className="job-meta__label">{t('Location')}</span>
+                            <span>{applicant.location || t('Not provided')}</span>
                           </div>
                         </div>
                         )}
@@ -879,10 +885,10 @@ export default function Jobs() {
                               rel="noreferrer"
                               download
                             >
-                              View CV
+                              {t('View CV')}
                             </a>
                           ) : applicant.status !== 'WITHDRAWN' && (
-                            <span className="job-date">No CV uploaded</span>
+                            <span className="job-date">{t('No CV uploaded')}</span>
                           )}
                           {(companyActionsByStatus[applicant.status] ?? []).map((action) => (
                             <button
@@ -892,7 +898,7 @@ export default function Jobs() {
                               disabled={busyActionId === applicant.applicationId}
                               onClick={() => handleApplicantAction(applicant, action.status)}
                             >
-                              {action.label}
+                              {t(action.label)}
                             </button>
                           ))}
                         </div>
@@ -906,38 +912,38 @@ export default function Jobs() {
         </section>
 
         {canCreate && (
-          <aside className="jobs-sidebar">
+          <aside className="jobs-sidebar jobs-sidebar--form">
             <div className="panel">
-              <h3>{editingJobId ? 'Edit job' : 'Post a job'}</h3>
+              <h3>{editingJobId ? t('Edit job') : t('Post a job')}</h3>
               <p>
                 {editingJobId
-                  ? 'Update the details of your job post.'
-                  : 'Job provider accounts can list open roles for job seekers.'}
+                  ? t('Update the details of your job post.')
+                  : t('Job provider accounts can list open roles for job seekers.')}
               </p>
-              {formError && <div className="notice notice--error">{formError}</div>}
+              {formError && <div className="notice notice--error">{t(formError)}</div>}
               {formSuccess && <div className="notice">{formSuccess}</div>}
               <form className="jobs-form" onSubmit={handleCreate}>
                 <div className="field">
-                  <label htmlFor="jobTitle">Job title</label>
+                  <label htmlFor="jobTitle">{t('Job title')}</label>
                   <input
                     id="jobTitle"
                     value={form.title}
                     onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-                    placeholder="Part-time barista"
+                    placeholder={t('Part-time barista')}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="jobDescription">Description</label>
+                  <label htmlFor="jobDescription">{t('Description')}</label>
                   <textarea
                     id="jobDescription"
                     rows={4}
                     value={form.description}
                     onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
-                    placeholder="Describe responsibilities, shift times, and requirements"
+                    placeholder={t('Describe responsibilities, shift times, and requirements')}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="jobCategoryInput">Category</label>
+                  <label htmlFor="jobCategoryInput">{t('Category')}</label>
                   <input
                     id="jobCategoryInput"
                     value={form.category}
@@ -945,13 +951,13 @@ export default function Jobs() {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="jobSectorInput">Sector</label>
+                  <label htmlFor="jobSectorInput">{t('Sector')}</label>
                   <select
                     id="jobSectorInput"
                     value={form.sector}
                     onChange={(event) => setForm((prev) => ({ ...prev, sector: event.target.value }))}
                   >
-                    <option value="">{companySectors.length > 0 ? 'Select sector' : 'Loading sectors...'}</option>
+                    <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
                     {form.sector && !companySectors.includes(form.sector) && (
                       <option value={form.sector}>{form.sector}</option>
                     )}
@@ -961,7 +967,7 @@ export default function Jobs() {
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="jobLocationInput">Location</label>
+                  <label htmlFor="jobLocationInput">{t('Location')}</label>
                   <input
                     id="jobLocationInput"
                     value={form.location}
@@ -969,18 +975,19 @@ export default function Jobs() {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="jobHours">Hours per week</label>
+                  <label htmlFor="jobHours">{t('Hours per week')}</label>
                   <input
                     id="jobHours"
                     type="number"
                     min="1"
+                    max="168"
                     step="1"
                     value={form.hoursPerWeek}
                     onChange={(event) => setForm((prev) => ({ ...prev, hoursPerWeek: event.target.value }))}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="jobRate">Hourly rate (LKR)</label>
+                  <label htmlFor="jobRate">{t('Hourly rate (LKR)')}</label>
                   <input
                     id="jobRate"
                     type="number"
@@ -991,13 +998,13 @@ export default function Jobs() {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="jobContractTypeInput">Contract type</label>
+                  <label htmlFor="jobContractTypeInput">{t('Contract type')}</label>
                   <select
                     id="jobContractTypeInput"
                     value={form.contractType}
                     onChange={(event) => setForm((prev) => ({ ...prev, contractType: event.target.value }))}
                   >
-                    <option value="">{contractTypes.length > 0 ? 'Select contract type' : 'Loading contract types...'}</option>
+                    <option value="">{contractTypes.length > 0 ? t('Select contract type') : t('Loading contract types...')}</option>
                     {form.contractType && !contractTypes.includes(form.contractType) && (
                       <option value={form.contractType}>{form.contractType}</option>
                     )}
@@ -1007,16 +1014,16 @@ export default function Jobs() {
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="jobContractDuration">Contract duration</label>
+                  <label htmlFor="jobContractDurationInput">{t('Contract duration')}</label>
                   <input
-                    id="jobContractDuration"
+                    id="jobContractDurationInput"
                     value={form.contractDuration}
                     onChange={(event) => setForm((prev) => ({ ...prev, contractDuration: event.target.value }))}
-                    placeholder="3 months"
+                    placeholder={t('3 months')}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="jobCvRequirement">CV requirement</label>
+                  <label htmlFor="jobCvRequirement">{t('CV requirement')}</label>
                   <select
                     id="jobCvRequirement"
                     value={form.cvRequirement}
@@ -1025,36 +1032,35 @@ export default function Jobs() {
                       cvRequirement: event.target.value as CvRequirement
                     }))}
                   >
-                    <option value="REQUIRED">Required</option>
-                    <option value="OPTIONAL">Optional</option>
-                    <option value="NOT_REQUIRED">Not Required</option>
+                    <option value="REQUIRED">{t('Required')}</option>
+                    <option value="OPTIONAL">{t('Optional')}</option>
+                    <option value="NOT_REQUIRED">{t('Not Required')}</option>
                   </select>
                 </div>
-                <button className="button" type="submit">{editingJobId ? 'Save changes' : 'Publish Job'}</button>
+                <button className="button" type="submit">{editingJobId ? t('Save changes') : t('Publish Job')}</button>
                 {editingJobId && (
                   <button className="button button--ghost" type="button" onClick={handleCancelEdit}>
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 )}
               </form>
             </div>
           </aside>
         )}
-        {showAds && (
+        {showAds && !adsError && (
           <aside className="jobs-sidebar">
             <div className="panel ads-panel">
               <div className="ads-panel__header">
                 <div>
-                  <h3>Paid Advertisements</h3>
-                  <p>Sponsored offers selected for job seekers.</p>
+                  <h3>{t('Paid Advertisements')}</h3>
+                  <p>{t('Sponsored offers selected for job seekers.')}</p>
                 </div>
-                <span className="ad-badge">Sponsored</span>
+                <span className="ad-badge">{t('Sponsored')}</span>
               </div>
               <div className="ads-list">
-                {adsLoading && <div className="notice">Loading ads...</div>}
-                {adsError && <div className="notice notice--error">{adsError}</div>}
-                {!adsLoading && ads.length === 0 && !adsError && (
-                  <div className="notice">No sponsored ads available yet.</div>
+                {adsLoading && <div className="notice">{t('Loading ads...')}</div>}
+                {!adsLoading && ads.length === 0 && (
+                  <div className="notice">{t('No sponsored ads available yet.')}</div>
                 )}
                 {ads.map((ad) => (
                   <article key={ad.id} className="ad-card">
@@ -1079,7 +1085,7 @@ export default function Jobs() {
                             }}
                           />
                         )}
-                        <span className="ad-media__fallback">Media unavailable</span>
+                        <span className="ad-media__fallback">{t('Media unavailable')}</span>
                       </div>
                     )}
                     <div className="ad-body">
@@ -1101,7 +1107,7 @@ export default function Jobs() {
                 ))}
               </div>
               <div className="notice">
-                Companies can submit paid ads from the Advertise page and confirm payment via WhatsApp.
+                {t('Companies can submit paid ads from the Advertise page and confirm payment via WhatsApp.')}
               </div>
             </div>
           </aside>

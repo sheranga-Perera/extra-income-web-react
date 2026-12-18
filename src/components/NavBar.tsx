@@ -12,6 +12,7 @@ export default function NavBar() {
       <div className="navbar__links">
         <select
           className="language-select"
+          aria-label={t('Language')}
           value={language}
           onChange={(event) => setLanguage(event.target.value as typeof language)}
         >
@@ -25,11 +26,11 @@ export default function NavBar() {
           </>
         ) : (
           <>
-            <Link to="/jobs">Jobs</Link>
+            <Link to="/jobs">{t('Jobs')}</Link>
             {(user.role === 'COMPANY' || user.role === 'ADMIN') && (
               <>
-                <Link to="/hire">Hire</Link>
-                <Link to="/advertise">Advertise</Link>
+                <Link to="/hire">{t('Hire')}</Link>
+                <Link to="/advertise">{t('Advertise')}</Link>
               </>
             )}
             <Link to="/profile">{t('profile')}</Link>

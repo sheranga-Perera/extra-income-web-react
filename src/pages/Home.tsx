@@ -15,7 +15,7 @@ export default function Home() {
           <p>{t('homeBody')}</p>
         </div>
 
-        <aside className="role-panel" aria-label={user ? t('I am a') : 'New user?'}>
+        <aside className="role-panel" aria-label={user ? t('I am a') : t('New user?')}>
           {user ? (
             <>
               <div>
@@ -27,16 +27,16 @@ export default function Home() {
           ) : (
             <>
               <div>
-                <p className="role-picker__label">New user?</p>
+                <p className="role-picker__label">{t('New user?')}</p>
                 <h2>{t('chooseAccountType')}</h2>
               </div>
               <div className="role-picker">
                 <Link className="role-picker__option" to="/register" state={{ role: 'INDIVIDUAL' }}>
-                  <span>Job seeker</span>
+                  <span>{t('Job seeker')}</span>
                   <small>{t('findWork')}</small>
                 </Link>
                 <Link className="role-picker__option role-picker__option--accent" to="/register" state={{ role: 'COMPANY' }}>
-                  <span>Job provider</span>
+                  <span>{t('Job provider')}</span>
                   <small>{t('postJobs')}</small>
                 </Link>
               </div>

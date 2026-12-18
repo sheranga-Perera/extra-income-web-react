@@ -1,6 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 import { createAdRequest, type AdRequestResponse } from '../api/ads';
 
 const WHATSAPP_NUMBER = '+94775802625';
@@ -79,6 +80,7 @@ const buildMessage = (form: AdFormState, requestId?: string, mediaFileName?: str
 
 export default function Advertise() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const [form, setForm] = useState<AdFormState>(initialForm);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -111,27 +113,27 @@ export default function Advertise() {
     };
 
     if (!canAdvertise) {
-      setError('Only job provider accounts can submit advertisements.');
+      setError(t('Only job provider accounts can submit advertisements.'));
       return;
     }
 
     if (!submittedValues.companyName.trim() || !submittedValues.contactPerson.trim() || !submittedValues.contactEmail.trim()) {
-      setError('Company name, contact person, and contact email are required.');
+      setError(t('Company name, contact person, and contact email are required.'));
       return;
     }
 
     if (!submittedValues.adTitle.trim() || !submittedValues.adDescription.trim()) {
-      setError('Ad title and description are required.');
+      setError(t('Ad title and description are required.'));
       return;
     }
 
     if (!hasVisibilityTargets) {
-      setError('Provide views per day or minutes per day for visibility.');
+      setError(t('Provide views per day or minutes per day for visibility.'));
       return;
     }
 
     if (!submittedValues.startDate || !submittedValues.endDate) {
-      setError('Start date and end date are required.');
+      setError(t('Start date and end date are required.'));
       return;
     }
 
@@ -165,12 +167,12 @@ export default function Advertise() {
       setSubmittedForm(submittedValues);
       setSubmittedMediaFileName(mediaFile?.name ?? null);
       setRequestInfo(response);
-      setSuccess('Ad request submitted. An agent will confirm pricing and payment via WhatsApp.');
+      setSuccess(t('Ad request submitted. An agent will confirm pricing and payment via WhatsApp.'));
       setForm(initialForm);
       setMediaFile(null);
       setFormResetKey((current) => current + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit ad request.');
+      setError(err instanceof Error ? err.message : t('Failed to submit ad request.'));
     } finally {
       setSubmitting(false);
     }
@@ -180,11 +182,11 @@ export default function Advertise() {
     return (
       <div className="container">
         <div className="panel">
-          <h2>Advertise with us</h2>
-          <p>Login is required to submit paid advertisements.</p>
+          <h2>{t('Advertise with us')}</h2>
+          <p>{t('Login is required to submit paid advertisements.')}</p>
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link className="button" to="/login">Login</Link>
-            <Link className="button button--ghost" to="/">Back to Home</Link>
+            <Link className="button" to="/login">{t('Login')}</Link>
+            <Link className="button button--ghost" to="/">{t('Back to Home')}</Link>
           </div>
         </div>
       </div>
@@ -195,9 +197,9 @@ export default function Advertise() {
     return (
       <div className="container">
         <div className="panel">
-          <h2>Advertise with us</h2>
-          <p>Only job provider accounts can submit paid advertisements.</p>
-          <Link className="button button--ghost" to="/jobs">Back to Jobs</Link>
+          <h2>{t('Advertise with us')}</h2>
+          <p>{t('Only job provider accounts can submit paid advertisements.')}</p>
+          <Link className="button button--ghost" to="/jobs">{t('Back to Jobs')}</Link>
         </div>
       </div>
     );
@@ -207,18 +209,18 @@ export default function Advertise() {
     <div className="container">
       <div className="jobs-header">
         <div>
-          <h2>Paid Advertisements</h2>
-          <p>Submit ad details and an agent will confirm packages and payment via WhatsApp.</p>
+          <h2>{t('Paid Advertisements')}</h2>
+          <p>{t('Submit ad details and an agent will confirm packages and payment via WhatsApp.')}</p>
         </div>
-        <div className="jobs-summary">WhatsApp agent: +94 77 000 0000</div>
+        <div className="jobs-summary">{t('WhatsApp agent: +94 77 000 0000')}</div>
       </div>
 
       <form className="panel jobs-search" onSubmit={handleSubmit} autoComplete="off">
-        {error && <div className="notice notice--error">{error}</div>}
+        {error && <div className="notice notice--error">{t(error)}</div>}
         {success && <div className="notice">{success}</div>}
         <div className="jobs-search__fields">
           <div className="field">
-            <label htmlFor="adCompany">Company name</label>
+            <label htmlFor="adCompany">{t('Company name')}</label>
             <input
               id="adCompany"
               value={form.companyName}
@@ -226,7 +228,7 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adContact">Contact person</label>
+            <label htmlFor="adContact">{t('Contact person')}</label>
             <input
               id="adContact"
               value={form.contactPerson}
@@ -234,7 +236,7 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adEmail">Contact email</label>
+            <label htmlFor="adEmail">{t('Contact email')}</label>
             <input
               id="adEmail"
               type="email"
@@ -243,7 +245,7 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adPhone">Contact phone</label>
+            <label htmlFor="adPhone">{t('Contact phone')}</label>
             <input
               id="adPhone"
               value={form.contactPhone}
@@ -252,7 +254,7 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adTitle">Ad title</label>
+            <label htmlFor="adTitle">{t('Ad title')}</label>
             <input
               id="adTitle"
               value={form.adTitle}
@@ -260,47 +262,47 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adDescription">Ad description</label>
+            <label htmlFor="adDescription">{t('Ad description')}</label>
             <textarea
               id="adDescription"
               rows={3}
               value={form.adDescription}
               onChange={(event) => setForm((prev) => ({ ...prev, adDescription: event.target.value }))}
-              placeholder="Short summary shown to job seekers"
+              placeholder={t('Short summary shown to job seekers')}
             />
           </div>
           <div className="field">
-            <label htmlFor="adType">Ad type</label>
+            <label htmlFor="adType">{t('Ad type')}</label>
             <select
               id="adType"
               value={form.adType}
               onChange={(event) => setForm((prev) => ({ ...prev, adType: event.target.value }))}
             >
-              <option value="Image">Image</option>
+              <option value="Image">{t('Image')}</option>
               <option value="GIF">GIF</option>
-              <option value="Video">Video</option>
+              <option value="Video">{t('Video')}</option>
             </select>
           </div>
           <div className="field">
-            <label htmlFor="adGoal">Campaign goal</label>
+            <label htmlFor="adGoal">{t('Campaign goal')}</label>
             <input
               id="adGoal"
               value={form.adGoal}
               onChange={(event) => setForm((prev) => ({ ...prev, adGoal: event.target.value }))}
-              placeholder="Drive applications, brand awareness, event signup"
+              placeholder={t('Drive applications, brand awareness, event signup')}
             />
           </div>
           <div className="field">
-            <label htmlFor="adCta">Call to action</label>
+            <label htmlFor="adCta">{t('Call to action')}</label>
             <input
               id="adCta"
               value={form.cta}
               onChange={(event) => setForm((prev) => ({ ...prev, cta: event.target.value }))}
-              placeholder="Apply now, Learn more"
+              placeholder={t('Apply now, Learn more')}
             />
           </div>
           <div className="field">
-            <label htmlFor="adCtaUrl">Call to action link</label>
+            <label htmlFor="adCtaUrl">{t('Call to action link')}</label>
             <input
               id="adCtaUrl"
               type="url"
@@ -310,16 +312,16 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adMediaUrl">Media URL (optional)</label>
+            <label htmlFor="adMediaUrl">{t('Media URL (optional)')}</label>
             <input
               id="adMediaUrl"
               value={form.mediaUrl}
               onChange={(event) => setForm((prev) => ({ ...prev, mediaUrl: event.target.value }))}
-              placeholder="Link to image/GIF/video"
+              placeholder={t('Link to image/GIF/video')}
             />
           </div>
           <div className="field">
-            <label htmlFor="adMediaFile">Upload media (image/GIF/video)</label>
+            <label htmlFor="adMediaFile">{t('Upload media (image/GIF/video)')}</label>
             <input
               id="adMediaFile"
               type="file"
@@ -328,17 +330,17 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adMediaNotes">Media notes</label>
+            <label htmlFor="adMediaNotes">{t('Media notes')}</label>
             <textarea
               id="adMediaNotes"
               rows={3}
               value={form.mediaNotes}
               onChange={(event) => setForm((prev) => ({ ...prev, mediaNotes: event.target.value }))}
-              placeholder="File size, format, or design requests"
+              placeholder={t('File size, format, or design requests')}
             />
           </div>
           <div className="field">
-            <label htmlFor="adViews">Views per day</label>
+            <label htmlFor="adViews">{t('Views per day')}</label>
             <input
               id="adViews"
               type="number"
@@ -349,7 +351,7 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adMinutes">Minutes per day</label>
+            <label htmlFor="adMinutes">{t('Minutes per day')}</label>
             <input
               id="adMinutes"
               type="number"
@@ -360,7 +362,7 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adStart">Start date</label>
+            <label htmlFor="adStart">{t('Start date')}</label>
             <input
               key={`start-${formResetKey}`}
               id="adStart"
@@ -372,7 +374,7 @@ export default function Advertise() {
             />
           </div>
           <div className="field">
-            <label htmlFor="adEnd">End date</label>
+            <label htmlFor="adEnd">{t('End date')}</label>
             <input
               key={`end-${formResetKey}`}
               id="adEnd"
@@ -386,7 +388,7 @@ export default function Advertise() {
         </div>
         <div className="jobs-search__actions">
           <button className="button" type="submit" disabled={submitting}>
-            {submitting ? 'Submitting...' : 'Submit ad request'}
+            {submitting ? t('Submitting...') : t('Submit ad request')}
           </button>
           <button
             className="button button--ghost"
@@ -398,7 +400,7 @@ export default function Advertise() {
               setSubmittedMediaFileName(null);
             }}
           >
-            Reset
+            {t('Reset')}
           </button>
         </div>
         {requestInfo && (
@@ -413,11 +415,11 @@ export default function Advertise() {
             target="_blank"
             rel="noreferrer"
           >
-            Contact via WhatsApp
+            {t('Contact via WhatsApp')}
           </a>
         </div>
         <p className="notice">
-          An agent will confirm pricing, packages, and payment on WhatsApp. You can also attach media directly in the chat.
+          {t('An agent will confirm pricing, packages, and payment on WhatsApp. You can also attach media directly in the chat.')}
         </p>
       </form>
     </div>

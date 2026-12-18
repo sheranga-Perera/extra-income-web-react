@@ -11,15 +11,18 @@
   box-sizing: border-box;
 }
 
-tinhtml {
-  width: 100%;
-  overflow-x: hidden;
-}
-
 body {
   margin: 0;
   width: 100%;
   overflow-x: hidden;
+}
+
+@layer base {
+  h1 { font-size: 2rem; font-weight: 700; line-height: 1.2; }
+  h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+  h3 { font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+  h4 { font-size: 1.05rem; font-weight: 600; line-height: 1.35; }
+  h1, h2, h3 { margin-bottom: 0.35em; }
 }
 
 a {
@@ -811,6 +814,11 @@ a {
   align-items: start;
 }
 
+/* No sidebar (e.g. ads hidden) -> feed takes the full width */
+.jobs-layout:not(:has(> .jobs-sidebar)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .jobs-feed {
   display: grid;
   gap: 1rem;
@@ -919,6 +927,12 @@ a {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 0.75rem;
   font-size: 0.95rem;
+}
+
+/* Long emails/addresses wrap instead of spilling into the next column */
+.job-meta > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .job-meta__label {
@@ -1134,6 +1148,13 @@ a {
   .navbar__links {
     width: 100%;
     gap: 0.75rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .navbar__links > * {
+    flex-shrink: 0;
   }
 
   .profile-card__hero {
@@ -1213,5 +1234,10 @@ a {
 
   .jobs-sidebar {
     position: static;
+  }
+
+  /* Company post/edit form goes above the feed instead of after every job card */
+  .jobs-sidebar--form {
+    order: -1;
   }
 }

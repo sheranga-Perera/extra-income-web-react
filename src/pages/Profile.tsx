@@ -8,6 +8,12 @@ import {
 } from '../api/profile';
 import { fetchCompanySectors } from '../api/metadata';
 import { useAuth } from '../context/AuthContext';
+
+const LICENSE_LABELS: Record<string, string> = { LIGHT: 'Light vehicle', HEAVY: 'Heavy vehicle' };
+
+// Parse yyyy-mm-dd as a local date so the day doesn't shift by time zone.
+const formatDate = (value: string) =>
+  value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' }) : value;
 import { useI18n } from '../context/I18nContext';
 
 const COUNTRY_CODE = '+94';
@@ -220,49 +226,46 @@ export default function Profile() {
     const errors: Record<string, string> = {};
     if (role === 'COMPANY') {
       if (!company.companyName.trim()) {
-        errors.companyName = 'Company name is required.';
-      }
-      if (!company.registrationNumber.trim()) {
-        errors.registrationNumber = 'Registration number is required.';
+        errors.companyName = t('Company name is required.');
       }
       if (!company.contactPerson.trim()) {
-        errors.contactPerson = 'Contact person is required.';
+        errors.contactPerson = t('Contact person is required.');
       }
       if (!company.contactEmail.trim()) {
-        errors.contactEmail = 'Contact email is required.';
+        errors.contactEmail = t('Contact email is required.');
       } else if (!isValidEmail(company.contactEmail.trim())) {
-        errors.contactEmail = 'Enter a valid email address.';
+        errors.contactEmail = t('Enter a valid email address.');
       }
       if (!company.phone.trim()) {
-        errors.phone = 'Phone number is required.';
+        errors.phone = t('Phone number is required.');
       } else if (!isValidPhone(company.phone.trim())) {
-        errors.phone = 'Enter a valid phone number.';
+        errors.phone = t('Enter a valid phone number.');
       }
       if (!company.address.trim()) {
-        errors.address = 'Address is required.';
+        errors.address = t('Address is required.');
       }
       if (!isValidUrl(company.website.trim())) {
-        errors.website = 'Enter a valid website URL.';
+        errors.website = t('Enter a valid website URL.');
       }
       return errors;
     }
 
     if (!individual.fullName.trim()) {
-      errors.fullName = 'Full name is required.';
+      errors.fullName = t('Full name is required.');
     }
     if (individual.email.trim() && !isValidEmail(individual.email.trim())) {
-      errors.email = 'Enter a valid email address.';
+      errors.email = t('Enter a valid email address.');
     }
     if (!individual.phone.trim()) {
-      errors.phone = 'Phone number is required.';
+      errors.phone = t('Phone number is required.');
     } else if (!isValidPhone(individual.phone.trim())) {
-      errors.phone = 'Enter a valid phone number.';
+      errors.phone = t('Enter a valid phone number.');
     }
     if (!individual.location.trim()) {
-      errors.location = 'Location is required.';
+      errors.location = t('Location is required.');
     }
     if (individual.bio.trim().length > 1000) {
-      errors.bio = 'Bio must be 1000 characters or fewer.';
+      errors.bio = t('Bio must be 1000 characters or fewer.');
     }
     return errors;
   };
@@ -318,17 +321,17 @@ export default function Profile() {
       return (
         <>
           <div className="field">
-            <label>Profile picture</label>
+            <label htmlFor="profile-field-1">{t('Profile picture')}</label>
             <div className="profile-picture-editor">
               <div className="profile-picture-editor__preview">
                 {company.profilePicture ? (
-                  <img src={company.profilePicture} alt="Profile" />
+                  <img src={company.profilePicture} alt={t('Profile')} />
                 ) : (
                   <span>{(company.companyName || user?.username || 'C').slice(0, 1).toUpperCase()}</span>
                 )}
               </div>
               <div className="profile-picture-editor__controls">
-                <input
+                <input id="profile-field-1"
                   type="file"
                   accept="image/*"
                   onChange={(e) => {
@@ -349,15 +352,15 @@ export default function Profile() {
                       setCompany((prev) => ({ ...prev, profilePicture: '' }));
                     }}
                   >
-                    Remove
+                    {t('Remove')}
                   </button>
                 )}
               </div>
             </div>
           </div>
           <div className="field">
-            <label>{t('companyName')}</label>
-            <input
+            <label htmlFor="profile-field-2">{t('companyName')}</label>
+            <input id="profile-field-2"
               value={company.companyName}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, companyName: e.target.value }));
@@ -368,8 +371,8 @@ export default function Profile() {
             {fieldErrors.companyName && <span className="field__error">{fieldErrors.companyName}</span>}
           </div>
           <div className="field">
-            <label>{t('registrationNumber')}</label>
-            <input
+            <label htmlFor="profile-field-3">{t('registrationNumber')}</label>
+            <input id="profile-field-3"
               value={company.registrationNumber}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, registrationNumber: e.target.value }));
@@ -380,8 +383,8 @@ export default function Profile() {
             {fieldErrors.registrationNumber && <span className="field__error">{fieldErrors.registrationNumber}</span>}
           </div>
           <div className="field">
-            <label>{t('contactPerson')}</label>
-            <input
+            <label htmlFor="profile-field-4">{t('contactPerson')}</label>
+            <input id="profile-field-4"
               value={company.contactPerson}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, contactPerson: e.target.value }));
@@ -392,8 +395,8 @@ export default function Profile() {
             {fieldErrors.contactPerson && <span className="field__error">{fieldErrors.contactPerson}</span>}
           </div>
           <div className="field">
-            <label>{t('contactEmail')}</label>
-            <input
+            <label htmlFor="profile-field-5">{t('contactEmail')}</label>
+            <input id="profile-field-5"
               value={company.contactEmail}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, contactEmail: e.target.value }));
@@ -404,12 +407,12 @@ export default function Profile() {
             {fieldErrors.contactEmail && <span className="field__error">{fieldErrors.contactEmail}</span>}
           </div>
           <div className="field">
-            <label>{t('phone')}</label>
+            <label htmlFor="profile-field-6">{t('phone')}</label>
             <div className="phone-input">
-              <select value={COUNTRY_CODE} aria-label="Country code" onChange={() => undefined}>
-                <option value={COUNTRY_CODE}>+94 (Sri Lanka)</option>
+              <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+                <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
               </select>
-              <input
+              <input id="profile-field-6"
                 placeholder="7x xxx xxxx"
                 inputMode="numeric"
                 value={getLocalPhone(company.phone)}
@@ -423,8 +426,8 @@ export default function Profile() {
             {fieldErrors.phone && <span className="field__error">{fieldErrors.phone}</span>}
           </div>
           <div className="field">
-            <label>{t('address')}</label>
-            <input
+            <label htmlFor="profile-field-7">{t('address')}</label>
+            <input id="profile-field-7"
               value={company.address}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, address: e.target.value }));
@@ -435,8 +438,8 @@ export default function Profile() {
             {fieldErrors.address && <span className="field__error">{fieldErrors.address}</span>}
           </div>
           <div className="field">
-            <label>{t('website')}</label>
-            <input
+            <label htmlFor="profile-field-8">{t('website')}</label>
+            <input id="profile-field-8"
               value={company.website}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, website: e.target.value }));
@@ -447,19 +450,19 @@ export default function Profile() {
             {fieldErrors.website && <span className="field__error">{fieldErrors.website}</span>}
           </div>
           <div className="field">
-            <label>Company bio</label>
-            <textarea
+            <label htmlFor="profile-field-9">{t('Company bio')}</label>
+            <textarea id="profile-field-9"
               value={company.bio}
               onChange={(e) => setCompany((prev) => ({ ...prev, bio: e.target.value }))}
             />
           </div>
           <div className="field">
-            <label>Company sector</label>
-            <select
+            <label htmlFor="profile-field-10">{t('Company sector')}</label>
+            <select id="profile-field-10"
               value={company.sector}
               onChange={(e) => setCompany((prev) => ({ ...prev, sector: e.target.value }))}
             >
-              <option value="">{companySectors.length > 0 ? 'Select sector' : 'Loading sectors...'}</option>
+              <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
               {company.sector && !companySectors.includes(company.sector) && (
                 <option value={company.sector}>{company.sector}</option>
               )}
@@ -469,15 +472,15 @@ export default function Profile() {
             </select>
           </div>
           <div className="field">
-            <label>Legal documents</label>
+            <label htmlFor="profile-field-11">{t('Legal documents')}</label>
             <div className="document-input document-input--actions">
-              <input
+              <input id="profile-field-11"
                 value={
                   companyLegalDocFiles.length > 0
-                    ? `${companyLegalDocFiles.length} new file(s) selected`
+                    ? t('{count} new file(s) selected', { count: companyLegalDocFiles.length })
                     : company.legalDocs.length > 0
                       ? `${company.legalDocs.length} document(s) uploaded`
-                      : 'Not uploaded'
+                      : t('Not uploaded')
                 }
                 disabled
               />
@@ -491,7 +494,7 @@ export default function Profile() {
                     setLegalDocsInputKey((current) => current + 1);
                   }}
                 >
-                  Remove
+                  {t('Remove')}
                 </button>
               )}
             </div>
@@ -512,17 +515,17 @@ export default function Profile() {
     return (
       <>
         <div className="field">
-          <label>Profile picture</label>
+          <label htmlFor="profile-field-12">{t('Profile picture')}</label>
           <div className="profile-picture-editor">
             <div className="profile-picture-editor__preview">
               {individual.profilePicture ? (
-                <img src={individual.profilePicture} alt="Profile" />
+                <img src={individual.profilePicture} alt={t('Profile')} />
               ) : (
                 <span>{(individual.fullName || user?.username || 'P').slice(0, 1).toUpperCase()}</span>
               )}
             </div>
             <div className="profile-picture-editor__controls">
-              <input
+              <input id="profile-field-12"
                 type="file"
                 accept="image/*"
                 onChange={(e) => {
@@ -543,15 +546,15 @@ export default function Profile() {
                     setIndividual((prev) => ({ ...prev, profilePicture: '' }));
                   }}
                 >
-                  Remove
+                  {t('Remove')}
                 </button>
               )}
             </div>
           </div>
         </div>
         <div className="field">
-          <label>{t('fullName')}</label>
-          <input
+          <label htmlFor="profile-field-13">{t('fullName')}</label>
+          <input id="profile-field-13"
             value={individual.fullName}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, fullName: e.target.value }));
@@ -562,42 +565,42 @@ export default function Profile() {
           {fieldErrors.fullName && <span className="field__error">{fieldErrors.fullName}</span>}
         </div>
         <div className="field">
-          <label>First name</label>
-          <input
+          <label htmlFor="profile-field-14">{t('First name')}</label>
+          <input id="profile-field-14"
             value={individual.firstName}
             onChange={(e) => setIndividual((prev) => ({ ...prev, firstName: e.target.value }))}
           />
         </div>
         <div className="field">
-          <label>Last name</label>
-          <input
+          <label htmlFor="profile-field-15">{t('Last name')}</label>
+          <input id="profile-field-15"
             value={individual.lastName}
             onChange={(e) => setIndividual((prev) => ({ ...prev, lastName: e.target.value }))}
           />
         </div>
         <div className="field">
-          <label>Date of birth</label>
-          <input
+          <label htmlFor="profile-field-16">{t('Date of birth')}</label>
+          <input id="profile-field-16"
             type="date"
             value={individual.dob}
             onChange={(e) => setIndividual((prev) => ({ ...prev, dob: e.target.value }))}
           />
         </div>
         <div className="field">
-          <label>Gender</label>
-          <select
+          <label htmlFor="profile-field-17">{t('Gender')}</label>
+          <select id="profile-field-17"
             value={individual.gender}
             onChange={(e) => setIndividual((prev) => ({ ...prev, gender: e.target.value }))}
           >
-            <option value="">Select</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Other">Other</option>
+            <option value="">{t('Select')}</option>
+            <option value="Male">{t('Male')}</option>
+            <option value="Female">{t('Female')}</option>
+            <option value="Other">{t('Other')}</option>
           </select>
         </div>
         <div className="field">
-          <label>Email</label>
-          <input
+          <label htmlFor="profile-field-18">{t('Email')}</label>
+          <input id="profile-field-18"
             value={individual.email}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, email: e.target.value }));
@@ -608,12 +611,12 @@ export default function Profile() {
           {fieldErrors.email && <span className="field__error">{fieldErrors.email}</span>}
         </div>
         <div className="field">
-          <label>{t('phone')}</label>
+          <label htmlFor="profile-field-19">{t('phone')}</label>
           <div className="phone-input">
-            <select value={COUNTRY_CODE} aria-label="Country code" onChange={() => undefined}>
-              <option value={COUNTRY_CODE}>+94 (Sri Lanka)</option>
+            <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+              <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
             </select>
-            <input
+            <input id="profile-field-19"
               placeholder="7x xxx xxxx"
               inputMode="numeric"
               value={getLocalPhone(individual.phone)}
@@ -627,23 +630,23 @@ export default function Profile() {
           {fieldErrors.phone && <span className="field__error">{fieldErrors.phone}</span>}
         </div>
         <div className="field">
-          <label>Address</label>
-          <input
+          <label htmlFor="profile-field-20">{t('Address')}</label>
+          <input id="profile-field-20"
             value={individual.address}
             onChange={(e) => setIndividual((prev) => ({ ...prev, address: e.target.value }))}
           />
         </div>
         <div className="field">
-          <label>NIC front</label>
+          <label htmlFor="profile-field-21">{t('NIC front')}</label>
           <div className="document-input document-input--actions">
-            <input value={individualNicFrontFile?.name ?? (individual.nicFront ? 'Uploaded' : 'Not uploaded')} disabled />
+            <input id="profile-field-21" value={individualNicFrontFile?.name ?? (individual.nicFront ? t('Uploaded') : t('Not uploaded'))} disabled />
             <button
               className="button button--ghost"
               type="button"
               disabled={!individual.nicFront && !individualNicFrontFile}
-              onClick={() => previewNicImage('NIC front', individualNicFrontFile, individual.nicFront)}
+              onClick={() => previewNicImage(t('NIC front'), individualNicFrontFile, individual.nicFront)}
             >
-              Preview
+              {t('Preview')}
             </button>
             {(individual.nicFront || individualNicFrontFile) && (
               <button
@@ -655,7 +658,7 @@ export default function Profile() {
                   setNicFrontInputKey((current) => current + 1);
                 }}
               >
-                Remove
+                {t('Remove')}
               </button>
             )}
           </div>
@@ -670,16 +673,16 @@ export default function Profile() {
           />
         </div>
         <div className="field">
-          <label>NIC back</label>
+          <label htmlFor="profile-field-22">{t('NIC back')}</label>
           <div className="document-input document-input--actions">
-            <input value={individualNicBackFile?.name ?? (individual.nicBack ? 'Uploaded' : 'Not uploaded')} disabled />
+            <input id="profile-field-22" value={individualNicBackFile?.name ?? (individual.nicBack ? t('Uploaded') : t('Not uploaded'))} disabled />
             <button
               className="button button--ghost"
               type="button"
               disabled={!individual.nicBack && !individualNicBackFile}
-              onClick={() => previewNicImage('NIC back', individualNicBackFile, individual.nicBack)}
+              onClick={() => previewNicImage(t('NIC back'), individualNicBackFile, individual.nicBack)}
             >
-              Preview
+              {t('Preview')}
             </button>
             {(individual.nicBack || individualNicBackFile) && (
               <button
@@ -691,7 +694,7 @@ export default function Profile() {
                   setNicBackInputKey((current) => current + 1);
                 }}
               >
-                Remove
+                {t('Remove')}
               </button>
             )}
           </div>
@@ -719,25 +722,25 @@ export default function Profile() {
                 }));
               }}
             />{' '}
-            Has valid driver’s license
+            {t('Has valid driver’s license')}
           </label>
         </div>
         {individual.hasDriversLicense && (
           <div className="field">
-            <label>License type</label>
-            <select
+            <label htmlFor="profile-field-23">{t('License type')}</label>
+            <select id="profile-field-23"
               value={individual.driversLicenseType}
               onChange={(e) => setIndividual((prev) => ({ ...prev, driversLicenseType: e.target.value }))}
             >
-              <option value="">Select</option>
-              <option value="LIGHT">Light vehicle</option>
-              <option value="HEAVY">Heavy vehicle</option>
+              <option value="">{t('Select')}</option>
+              <option value="LIGHT">{t('Light vehicle')}</option>
+              <option value="HEAVY">{t('Heavy vehicle')}</option>
             </select>
           </div>
         )}
         <div className="field">
-          <label>{t('location')}</label>
-          <input
+          <label htmlFor="profile-field-24">{t('location')}</label>
+          <input id="profile-field-24"
             value={individual.location}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, location: e.target.value }));
@@ -748,26 +751,26 @@ export default function Profile() {
           {fieldErrors.location && <span className="field__error">{fieldErrors.location}</span>}
         </div>
         <div className="field">
-          <label>Profession</label>
-          <input
+          <label htmlFor="profile-field-25">{t('Profession')}</label>
+          <input id="profile-field-25"
             value={individual.profession}
             onChange={(e) => setIndividual((prev) => ({ ...prev, profession: e.target.value }))}
           />
         </div>
         <div className="field">
-          <label>Preferred categories</label>
-          <input
+          <label htmlFor="profile-field-26">{t('Preferred categories')}</label>
+          <input id="profile-field-26"
             value={individual.preferredCategories}
             onChange={(e) => setIndividual((prev) => ({ ...prev, preferredCategories: e.target.value }))}
           />
         </div>
         <div className="field">
-          <label>Preferred sectors</label>
-          <select
+          <label htmlFor="profile-field-27">{t('Preferred sectors')}</label>
+          <select id="profile-field-27"
             value={individual.preferredSectors}
             onChange={(e) => setIndividual((prev) => ({ ...prev, preferredSectors: e.target.value }))}
           >
-            <option value="">{companySectors.length > 0 ? 'Select sector' : 'Loading sectors...'}</option>
+            <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
             {individual.preferredSectors && !companySectors.includes(individual.preferredSectors) && (
               <option value={individual.preferredSectors}>{individual.preferredSectors}</option>
             )}
@@ -777,10 +780,10 @@ export default function Profile() {
           </select>
         </div>
         <div className="field">
-          <label>Skills</label>
+          <label htmlFor="profile-field-28">{t('Skills')}</label>
           <div className="skill-input">
-            <input
-              placeholder="Add a skill and press Enter"
+            <input id="profile-field-28"
+              placeholder={t('Add a skill and press Enter')}
               value={skillDraft}
               onChange={(e) => setSkillDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -796,7 +799,7 @@ export default function Profile() {
               type="button"
               onClick={addSkill}
             >
-              Add
+              {t('Add')}
             </button>
           </div>
           {individual.skills.length > 0 && (
@@ -822,8 +825,8 @@ export default function Profile() {
           )}
         </div>
         <div className="field">
-          <label>{t('bio')}</label>
-          <textarea
+          <label htmlFor="profile-field-29">{t('bio')}</label>
+          <textarea id="profile-field-29"
             value={individual.bio}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, bio: e.target.value }));
@@ -928,29 +931,29 @@ export default function Profile() {
 
   const profileHeader = useMemo(() => {
     if (role === 'COMPANY') {
-      const name = company.companyName.trim() || user?.username || 'Company';
+      const name = company.companyName.trim() || user?.username || t('Company');
       return {
         name,
-        subtitle: company.sector.trim() || 'Job provider',
+        subtitle: company.sector.trim() || t('Job provider'),
         meta: [company.contactEmail, company.phone, company.website].filter(Boolean),
         image: company.profilePicture
       };
     }
 
-    const name = individual.fullName.trim() || user?.username || 'Profile';
+    const name = individual.fullName.trim() || user?.username || t('Profile');
     return {
       name,
-      subtitle: individual.profession.trim() || 'Job seeker',
+      subtitle: individual.profession.trim() || t('Job seeker'),
       meta: [individual.email, individual.phone, individual.location].filter(Boolean),
       image: individual.profilePicture
     };
-  }, [role, company, individual, user]);
+  }, [role, company, individual, user, t]);
 
   const profileSections = useMemo(() => {
     if (role === 'COMPANY') {
       return [
         {
-          title: 'Company details',
+          title: t('Company details'),
           items: [
             ['Company name', company.companyName],
             ['Registration number', company.registrationNumber],
@@ -963,25 +966,25 @@ export default function Profile() {
           ]
         },
         {
-          title: 'About',
+          title: t('About'),
           items: [['Company bio', company.bio]]
         },
         {
-          title: 'Documents',
-          items: [['Legal documents', company.legalDocs.length > 0 ? `${company.legalDocs.length} uploaded` : 'Not uploaded']]
+          title: t('Documents'),
+          items: [['Legal documents', company.legalDocs.length > 0 ? t('{count} uploaded', { count: company.legalDocs.length }) : t('Not uploaded')]]
         }
       ];
     }
 
     return [
       {
-        title: 'Personal details',
+        title: t('Personal details'),
         items: [
           ['Full name', individual.fullName],
           ['First name', individual.firstName],
           ['Last name', individual.lastName],
-          ['Date of birth', individual.dob],
-          ['Gender', individual.gender],
+          ['Date of birth', formatDate(individual.dob)],
+          ['Gender', t(individual.gender)],
           ['Email', individual.email],
           ['Phone', individual.phone],
           ['Location', individual.location],
@@ -989,26 +992,26 @@ export default function Profile() {
         ]
       },
       {
-        title: 'Work preferences',
+        title: t('Work preferences'),
         items: [
           ['Profession', individual.profession],
           ['Preferred categories', individual.preferredCategories],
           ['Preferred sectors', individual.preferredSectors],
-          ['Driver’s license', individual.hasDriversLicense ? 'Yes' : 'No'],
-          ['License type', individual.driversLicenseType]
+          ['Driver’s license', individual.hasDriversLicense ? t('Yes') : t('No')],
+          ['License type', t(LICENSE_LABELS[individual.driversLicenseType] ?? individual.driversLicenseType)]
         ]
       },
       {
-        title: 'Identity and bio',
+        title: t('Identity and bio'),
         items: [
-          ['NIC front', individual.nicFront ? 'Uploaded' : 'Not uploaded'],
-          ['NIC back', individual.nicBack ? 'Uploaded' : 'Not uploaded'],
-          ['Skills', individual.skills.length > 0 ? individual.skills.join(', ') : 'Not added'],
+          ['NIC front', individual.nicFront ? t('Uploaded') : t('Not uploaded')],
+          ['NIC back', individual.nicBack ? t('Uploaded') : t('Not uploaded')],
+          ['Skills', individual.skills.length > 0 ? individual.skills.join(', ') : t('Not added')],
           ['Bio', individual.bio]
         ]
       }
     ];
-  }, [role, company, individual]);
+  }, [role, company, individual, t]);
 
   if (!role) {
     return null;
@@ -1016,9 +1019,9 @@ export default function Profile() {
 
   return (
     <div className="container profile-page">
-      {loading && <div className="notice">Loading...</div>}
+      {loading && <div className="notice">{t('Loading...')}</div>}
       {notice && <div className="notice">{notice}</div>}
-      {error && <div className="notice notice--error">{error}</div>}
+      {error && <div className="notice notice--error">{t(error)}</div>}
       {!loading && !isEditing && (
         <section className="profile-card">
           <div className="profile-card__hero">
@@ -1041,7 +1044,7 @@ export default function Profile() {
               )}
             </div>
             <button className="button" type="button" onClick={handleEditStart}>
-              Edit profile
+              {t('Edit profile')}
             </button>
           </div>
           <div className="profile-sections">
@@ -1051,8 +1054,8 @@ export default function Profile() {
                 <div className="profile-details">
                   {section.items.map(([label, value]) => (
                     <div key={label} className="profile-detail">
-                      <span className="profile-detail__label">{label}</span>
-                      <span className="profile-detail__value">{value || 'Not provided'}</span>
+                      <span className="profile-detail__label">{t(label)}</span>
+                      <span className="profile-detail__value">{value || t('Not provided')}</span>
                     </div>
                   ))}
                 </div>
@@ -1064,10 +1067,10 @@ export default function Profile() {
       {!loading && isEditing && (
         <form className="form" onSubmit={handleSubmit}>
           <div className="profile-form__header">
-            <h2>Edit profile</h2>
+            <h2>{t('Edit profile')}</h2>
             <div className="profile-form__actions">
               <button className="button button--ghost" type="button" onClick={() => { handleCancelEdit().catch(() => undefined); }}>
-                Cancel
+                {t('Cancel')}
               </button>
               <button className="button" type="submit">{t('save')}</button>
             </div>
@@ -1085,7 +1088,7 @@ export default function Profile() {
                 type="button"
                 onClick={() => setNicPreview(null)}
               >
-                Close
+                {t('Close')}
               </button>
             </div>
             <img src={nicPreview.src} alt={nicPreview.title} />

@@ -1,11 +1,11 @@
 import { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import PasswordInput from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 
 export default function Login() {
-  const { login, refresh } = useAuth();
+  const { user, login, refresh } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
@@ -17,10 +17,10 @@ export default function Login() {
   const validate = () => {
     const errors: Record<string, string> = {};
     if (!username.trim()) {
-      errors.username = 'Username is required.';
+      errors.username = t('Username is required.');
     }
     if (!password) {
-      errors.password = 'Password is required.';
+      errors.password = t('Password is required.');
     }
     return errors;
   };
@@ -56,11 +56,15 @@ export default function Login() {
     }
   };
 
+  if (user) {
+    return <Navigate to="/profile" replace />;
+  }
+
   return (
     <div className="container">
       <form className="form" onSubmit={handleSubmit}>
         <h2>{t('login')}</h2>
-        {error && <div className="notice notice--error">{error}</div>}
+        {error && <div className="notice notice--error">{t(error)}</div>}
         <div className="field">
           <label htmlFor="username">{t('username')}</label>
           <input

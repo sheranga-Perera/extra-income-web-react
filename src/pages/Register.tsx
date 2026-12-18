@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { fetchCompanySectors } from '../api/metadata';
 import PasswordInput from '../components/PasswordInput';
 import { useAuth, IdentifierType, Role } from '../context/AuthContext';
@@ -19,7 +19,7 @@ const getRoleFromLocation = (state: unknown, search: string): RegisterRole => {
 };
 
 export default function Register() {
-  const { register } = useAuth();
+  const { user, register } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
@@ -112,10 +112,10 @@ export default function Register() {
 
   const steps = useMemo(() => {
     if (role === 'INDIVIDUAL') {
-      return ['Personal details', 'Preferences & professional', 'Review'];
+      return [t('Personal details'), t('Preferences & professional'), t('Review')];
     }
-    return ['Company details', 'Review'];
-  }, [role]);
+    return [t('Company details'), t('Review')];
+  }, [role, t]);
 
   const clearError = (key: string) => {
     setFieldErrors((prev) => {
@@ -131,14 +131,14 @@ export default function Register() {
   const validateAccount = (): FieldErrors => {
     const errors: FieldErrors = {};
     if (!account.password) {
-      errors.password = 'Password is required.';
+      errors.password = t('Password is required.');
     } else if (account.password.length < 6) {
-      errors.password = 'Password must be at least 6 characters.';
+      errors.password = t('Password must be at least 6 characters.');
     }
     if (!account.confirmPassword) {
-      errors.confirmPassword = 'Confirm password is required.';
+      errors.confirmPassword = t('Confirm password is required.');
     } else if (account.confirmPassword !== account.password) {
-      errors.confirmPassword = 'Passwords do not match.';
+      errors.confirmPassword = t('Passwords do not match.');
     }
     return errors;
   };
@@ -146,31 +146,31 @@ export default function Register() {
   const validateIndividualStep1 = (): FieldErrors => {
     const errors: FieldErrors = {};
     if (!individual.firstName.trim()) {
-      errors.firstName = 'First name is required.';
+      errors.firstName = t('First name is required.');
     }
     if (!individual.lastName.trim()) {
-      errors.lastName = 'Last name is required.';
+      errors.lastName = t('Last name is required.');
     }
     if (!individual.dob) {
-      errors.dob = 'Date of birth is required.';
+      errors.dob = t('Date of birth is required.');
     } else if (!isAdult(individual.dob)) {
-      errors.dob = 'You must be at least 18 years old.';
+      errors.dob = t('You must be at least 18 years old.');
     }
     if (!individual.gender.trim()) {
-      errors.gender = 'Gender is required.';
+      errors.gender = t('Gender is required.');
     }
     if (!individual.email.trim()) {
-      errors.email = 'Email is required.';
+      errors.email = t('Email is required.');
     } else if (!isValidEmail(individual.email.trim())) {
-      errors.email = 'Enter a valid email address.';
+      errors.email = t('Enter a valid email address.');
     }
     if (!individual.phone.trim()) {
-      errors.phone = 'Phone number is required.';
+      errors.phone = t('Phone number is required.');
     } else if (!isValidPhone(individual.phone.trim())) {
-      errors.phone = 'Enter a valid phone number.';
+      errors.phone = t('Enter a valid phone number.');
     }
     if (individual.hasDriversLicense && !individual.driversLicenseType.trim()) {
-      errors.driversLicenseType = 'Select a license type.';
+      errors.driversLicenseType = t('Select a license type.');
     }
     return errors;
   };
@@ -178,13 +178,13 @@ export default function Register() {
   const validateIndividualStep2 = (): FieldErrors => {
     const errors: FieldErrors = {};
     if (!individual.profession.trim()) {
-      errors.profession = 'Profession is required.';
+      errors.profession = t('Profession is required.');
     }
     if (!individual.preferredCategories.trim()) {
-      errors.preferredCategories = 'Preferred categories are required.';
+      errors.preferredCategories = t('Preferred categories are required.');
     }
     if (individual.skills.length === 0) {
-      errors.skills = 'At least one skill is required.';
+      errors.skills = t('At least one skill is required.');
     }
     return errors;
   };
@@ -192,26 +192,26 @@ export default function Register() {
   const validateCompanyStep1 = (): FieldErrors => {
     const errors: FieldErrors = {};
     if (!company.companyName.trim()) {
-      errors.companyName = 'Company name is required.';
+      errors.companyName = t('Company name is required.');
     }
     if (!company.address.trim()) {
-      errors.address = 'Company address is required.';
+      errors.address = t('Company address is required.');
     }
     if (!company.contactPerson.trim()) {
-      errors.contactPerson = 'Contact person is required.';
+      errors.contactPerson = t('Contact person is required.');
     }
     if (!company.contactEmail.trim()) {
-      errors.contactEmail = 'Contact email is required.';
+      errors.contactEmail = t('Contact email is required.');
     } else if (!isValidEmail(company.contactEmail.trim())) {
-      errors.contactEmail = 'Enter a valid email address.';
+      errors.contactEmail = t('Enter a valid email address.');
     }
     if (!company.contactPhone.trim()) {
-      errors.contactPhone = 'Contact phone is required.';
+      errors.contactPhone = t('Contact phone is required.');
     } else if (!isValidPhone(company.contactPhone.trim())) {
-      errors.contactPhone = 'Enter a valid phone number.';
+      errors.contactPhone = t('Enter a valid phone number.');
     }
     if (!company.sector.trim()) {
-      errors.sector = 'Company sector is required.';
+      errors.sector = t('Company sector is required.');
     }
     return errors;
   };
@@ -260,7 +260,7 @@ export default function Register() {
       return;
     }
     if (!isConfirmed) {
-      setFieldErrors((prev) => ({ ...prev, confirm: 'Please confirm the details before submitting.' }));
+      setFieldErrors((prev) => ({ ...prev, confirm: t('Please confirm the details before submitting.') }));
       return;
     }
     setIsSubmitting(true);
@@ -310,11 +310,15 @@ export default function Register() {
     }
   };
 
+  if (user) {
+    return <Navigate to="/profile" replace />;
+  }
+
   return (
     <div className="container">
       <form className="form" onSubmit={handleSubmit}>
         <h2>{t('register')}</h2>
-        {error && <div className="notice notice--error">{error}</div>}
+        {error && <div className="notice notice--error">{t(error)}</div>}
 
         <div className="stepper">
           {steps.map((label, index) => (
@@ -330,8 +334,9 @@ export default function Register() {
         {step === 0 && role === 'INDIVIDUAL' && (
           <>
             <div className="field">
-              <label>First name</label>
+              <label htmlFor="firstName">{t('First name')}</label>
               <input
+                id="firstName"
                 value={individual.firstName}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, firstName: e.target.value }));
@@ -342,8 +347,9 @@ export default function Register() {
               {fieldErrors.firstName && <span className="field__error">{fieldErrors.firstName}</span>}
             </div>
             <div className="field">
-              <label>Last name</label>
+              <label htmlFor="lastName">{t('Last name')}</label>
               <input
+                id="lastName"
                 value={individual.lastName}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, lastName: e.target.value }));
@@ -354,8 +360,9 @@ export default function Register() {
               {fieldErrors.lastName && <span className="field__error">{fieldErrors.lastName}</span>}
             </div>
             <div className="field">
-              <label>Date of birth</label>
+              <label htmlFor="dob">{t('Date of birth')}</label>
               <input
+                id="dob"
                 type="date"
                 value={individual.dob}
                 onChange={(e) => {
@@ -367,8 +374,8 @@ export default function Register() {
               {fieldErrors.dob && <span className="field__error">{fieldErrors.dob}</span>}
             </div>
             <div className="field">
-              <label>Gender</label>
-              <div className="field__options">
+              <label id="genderLabel">{t('Gender')}</label>
+              <div className="field__options" role="radiogroup" aria-labelledby="genderLabel">
                 <label>
                   <input
                     type="radio"
@@ -380,7 +387,7 @@ export default function Register() {
                       clearError('gender');
                     }}
                   />{' '}
-                  Male
+                  {t('Male')}
                 </label>
                 <label>
                   <input
@@ -393,7 +400,7 @@ export default function Register() {
                       clearError('gender');
                     }}
                   />{' '}
-                  Female
+                  {t('Female')}
                 </label>
                 <label>
                   <input
@@ -406,14 +413,15 @@ export default function Register() {
                       clearError('gender');
                     }}
                   />{' '}
-                  Other
+                  {t('Other')}
                 </label>
               </div>
               {fieldErrors.gender && <span className="field__error">{fieldErrors.gender}</span>}
             </div>
             <div className="field">
-              <label>Email</label>
+              <label htmlFor="email">{t('Email')}</label>
               <input
+                id="email"
                 value={individual.email}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, email: e.target.value }));
@@ -424,12 +432,13 @@ export default function Register() {
               {fieldErrors.email && <span className="field__error">{fieldErrors.email}</span>}
             </div>
             <div className="field">
-              <label>Phone</label>
+              <label htmlFor="phone">{t('Phone')}</label>
               <div className="phone-input">
-                <select value={COUNTRY_CODE} aria-label="Country code" onChange={() => undefined}>
-                  <option value={COUNTRY_CODE}>+94 (Sri Lanka)</option>
+                <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+                  <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
                 </select>
                 <input
+                  id="phone"
                   placeholder="7x xxx xxxx"
                   inputMode="numeric"
                   value={getLocalPhone(individual.phone)}
@@ -443,8 +452,9 @@ export default function Register() {
               {fieldErrors.phone && <span className="field__error">{fieldErrors.phone}</span>}
             </div>
             <div className="field">
-              <label>Address</label>
+              <label htmlFor="address">{t('Address')}</label>
               <input
+                id="address"
                 value={individual.address}
                 onChange={(e) => setIndividual((prev) => ({ ...prev, address: e.target.value }))}
               />
@@ -464,13 +474,14 @@ export default function Register() {
                     clearError('driversLicenseType');
                   }}
                 />{' '}
-                Has valid driver’s license
+                {t('Has valid driver’s license')}
               </label>
             </div>
             {individual.hasDriversLicense && (
               <div className="field">
-                <label>License type</label>
+                <label htmlFor="licenseType">{t('License type')}</label>
                 <select
+                  id="licenseType"
                   value={individual.driversLicenseType}
                   onChange={(e) => {
                     setIndividual((prev) => ({ ...prev, driversLicenseType: e.target.value }));
@@ -478,9 +489,9 @@ export default function Register() {
                   }}
                   className={fieldErrors.driversLicenseType ? 'input--error' : undefined}
                 >
-                  <option value="">Select</option>
-                  <option value="LIGHT">Light vehicle</option>
-                  <option value="HEAVY">Heavy vehicle</option>
+                  <option value="">{t('Select')}</option>
+                  <option value="LIGHT">{t('Light vehicle')}</option>
+                  <option value="HEAVY">{t('Heavy vehicle')}</option>
                 </select>
                 {fieldErrors.driversLicenseType && (
                   <span className="field__error">{fieldErrors.driversLicenseType}</span>
@@ -494,13 +505,14 @@ export default function Register() {
                 value={account.identifierType}
                 onChange={(e) => setAccount((prev) => ({ ...prev, identifierType: e.target.value as IdentifierType }))}
               >
-                <option value="EMAIL">Email</option>
-                <option value="PHONE">Phone</option>
+                <option value="EMAIL">{t('Email')}</option>
+                <option value="PHONE">{t('Phone')}</option>
               </select>
             </div>
             <div className="field">
-              <label>{t('password')}</label>
+              <label htmlFor="password">{t('password')}</label>
               <PasswordInput
+                id="password"
                 value={account.password}
                 onChange={(e) => {
                   setAccount((prev) => ({ ...prev, password: e.target.value }));
@@ -511,8 +523,9 @@ export default function Register() {
               {fieldErrors.password && <span className="field__error">{fieldErrors.password}</span>}
             </div>
             <div className="field">
-              <label>Confirm password</label>
+              <label htmlFor="confirmPassword">{t('Confirm password')}</label>
               <PasswordInput
+                id="confirmPassword"
                 value={account.confirmPassword}
                 onChange={(e) => {
                   setAccount((prev) => ({ ...prev, confirmPassword: e.target.value }));
@@ -530,8 +543,9 @@ export default function Register() {
         {step === 0 && role === 'COMPANY' && (
           <>
             <div className="field">
-              <label>Company name</label>
+              <label htmlFor="companyName">{t('Company name')}</label>
               <input
+                id="companyName"
                 value={company.companyName}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, companyName: e.target.value }));
@@ -542,8 +556,9 @@ export default function Register() {
               {fieldErrors.companyName && <span className="field__error">{fieldErrors.companyName}</span>}
             </div>
             <div className="field">
-              <label>Company address</label>
+              <label htmlFor="companyAddress">{t('Company address')}</label>
               <input
+                id="companyAddress"
                 value={company.address}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, address: e.target.value }));
@@ -554,8 +569,9 @@ export default function Register() {
               {fieldErrors.address && <span className="field__error">{fieldErrors.address}</span>}
             </div>
             <div className="field">
-              <label>Contact person</label>
+              <label htmlFor="contactPerson">{t('Contact person')}</label>
               <input
+                id="contactPerson"
                 value={company.contactPerson}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, contactPerson: e.target.value }));
@@ -566,8 +582,9 @@ export default function Register() {
               {fieldErrors.contactPerson && <span className="field__error">{fieldErrors.contactPerson}</span>}
             </div>
             <div className="field">
-              <label>Contact email</label>
+              <label htmlFor="contactEmail">{t('Contact email')}</label>
               <input
+                id="contactEmail"
                 value={company.contactEmail}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, contactEmail: e.target.value }));
@@ -578,12 +595,13 @@ export default function Register() {
               {fieldErrors.contactEmail && <span className="field__error">{fieldErrors.contactEmail}</span>}
             </div>
             <div className="field">
-              <label>Contact phone</label>
+              <label htmlFor="contactPhone">{t('Contact phone')}</label>
               <div className="phone-input">
-                <select value={COUNTRY_CODE} aria-label="Country code" onChange={() => undefined}>
-                  <option value={COUNTRY_CODE}>+94 (Sri Lanka)</option>
+                <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+                  <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
                 </select>
                 <input
+                  id="contactPhone"
                   placeholder="7x xxx xxxx"
                   inputMode="numeric"
                   value={getLocalPhone(company.contactPhone)}
@@ -597,15 +615,17 @@ export default function Register() {
               {fieldErrors.contactPhone && <span className="field__error">{fieldErrors.contactPhone}</span>}
             </div>
             <div className="field">
-              <label>Company bio</label>
+              <label htmlFor="companyBio">{t('Company bio')}</label>
               <textarea
+                id="companyBio"
                 value={company.bio}
                 onChange={(e) => setCompany((prev) => ({ ...prev, bio: e.target.value }))}
               />
             </div>
             <div className="field">
-              <label>Company sector</label>
+              <label htmlFor="companySector">{t('Company sector')}</label>
               <select
+                id="companySector"
                 value={company.sector}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, sector: e.target.value }));
@@ -613,7 +633,7 @@ export default function Register() {
                 }}
                 className={fieldErrors.sector ? 'input--error' : undefined}
               >
-                <option value="">{companySectors.length > 0 ? 'Select sector' : 'Loading sectors...'}</option>
+                <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
                 {companySectors.map((sector) => (
                   <option key={sector} value={sector}>{sector}</option>
                 ))}
@@ -627,13 +647,14 @@ export default function Register() {
                 value={account.identifierType}
                 onChange={(e) => setAccount((prev) => ({ ...prev, identifierType: e.target.value as IdentifierType }))}
               >
-                <option value="EMAIL">Email</option>
-                <option value="PHONE">Phone</option>
+                <option value="EMAIL">{t('Email')}</option>
+                <option value="PHONE">{t('Phone')}</option>
               </select>
             </div>
             <div className="field">
-              <label>{t('password')}</label>
+              <label htmlFor="password">{t('password')}</label>
               <PasswordInput
+                id="password"
                 value={account.password}
                 onChange={(e) => {
                   setAccount((prev) => ({ ...prev, password: e.target.value }));
@@ -644,8 +665,9 @@ export default function Register() {
               {fieldErrors.password && <span className="field__error">{fieldErrors.password}</span>}
             </div>
             <div className="field">
-              <label>Confirm password</label>
+              <label htmlFor="confirmPassword">{t('Confirm password')}</label>
               <PasswordInput
+                id="confirmPassword"
                 value={account.confirmPassword}
                 onChange={(e) => {
                   setAccount((prev) => ({ ...prev, confirmPassword: e.target.value }));
@@ -663,8 +685,9 @@ export default function Register() {
         {step === 1 && role === 'INDIVIDUAL' && (
           <>
             <div className="field">
-              <label>Profession</label>
+              <label htmlFor="profession">{t('Profession')}</label>
               <input
+                id="profession"
                 value={individual.profession}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, profession: e.target.value }));
@@ -675,8 +698,9 @@ export default function Register() {
               {fieldErrors.profession && <span className="field__error">{fieldErrors.profession}</span>}
             </div>
             <div className="field">
-              <label>Preferred categories</label>
+              <label htmlFor="preferredCategories">{t('Preferred categories')}</label>
               <input
+                id="preferredCategories"
                 value={individual.preferredCategories}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, preferredCategories: e.target.value }));
@@ -687,22 +711,24 @@ export default function Register() {
               {fieldErrors.preferredCategories && <span className="field__error">{fieldErrors.preferredCategories}</span>}
             </div>
             <div className="field">
-              <label>Preferred sectors</label>
+              <label htmlFor="preferredSectors">{t('Preferred sectors')}</label>
               <select
+                id="preferredSectors"
                 value={individual.preferredSectors}
                 onChange={(e) => setIndividual((prev) => ({ ...prev, preferredSectors: e.target.value }))}
               >
-                <option value="">{companySectors.length > 0 ? 'Select sector' : 'Loading sectors...'}</option>
+                <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
                 {companySectors.map((sector) => (
                   <option key={sector} value={sector}>{sector}</option>
                 ))}
               </select>
             </div>
             <div className="field">
-              <label>Skills</label>
+              <label htmlFor="skills">{t('Skills')}</label>
               <div className="skill-input">
                 <input
-                  placeholder="Add a skill and press Enter"
+                  id="skills"
+                  placeholder={t('Add a skill and press Enter')}
                   value={skillDraft}
                   onChange={(e) => setSkillDraft(e.target.value)}
                   onKeyDown={(e) => {
@@ -743,7 +769,7 @@ export default function Register() {
                     clearError('skills');
                   }}
                 >
-                  Add
+                  {t('Add')}
                 </button>
               </div>
               {individual.skills.length > 0 && (
@@ -775,102 +801,102 @@ export default function Register() {
         {step === steps.length - 1 && (
           <div className="review-panel">
             <div className="review-panel__header">
-              <p>Review</p>
-              <h3>Confirm your details</h3>
+              <p>{t('Review')}</p>
+              <h3>{t('Confirm your details')}</h3>
             </div>
             {role === 'INDIVIDUAL' ? (
               <div className="review-grid">
                 <div className="review-row">
-                  <span className="review-label">First name</span>
+                  <span className="review-label">{t('First name')}</span>
                   <span>{individual.firstName}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Last name</span>
+                  <span className="review-label">{t('Last name')}</span>
                   <span>{individual.lastName}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Date of birth</span>
+                  <span className="review-label">{t('Date of birth')}</span>
                   <span>{individual.dob}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Gender</span>
+                  <span className="review-label">{t('Gender')}</span>
                   <span>{individual.gender}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Email</span>
+                  <span className="review-label">{t('Email')}</span>
                   <span>{individual.email}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Phone</span>
+                  <span className="review-label">{t('Phone')}</span>
                   <span>{individual.phone}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Address</span>
+                  <span className="review-label">{t('Address')}</span>
                   <span>{individual.address || '—'}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Driver’s license</span>
-                  <span>{individual.hasDriversLicense ? 'Yes' : 'No'}</span>
+                  <span className="review-label">{t('Driver’s license')}</span>
+                  <span>{individual.hasDriversLicense ? t('Yes') : t('No')}</span>
                 </div>
                 {individual.hasDriversLicense && (
                   <div className="review-row">
-                    <span className="review-label">License type</span>
+                    <span className="review-label">{t('License type')}</span>
                     <span>{individual.driversLicenseType || '—'}</span>
                   </div>
                 )}
                 <div className="review-row">
-                  <span className="review-label">Profession</span>
+                  <span className="review-label">{t('Profession')}</span>
                   <span>{individual.profession}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Preferred categories</span>
+                  <span className="review-label">{t('Preferred categories')}</span>
                   <span>{individual.preferredCategories}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Preferred sectors</span>
+                  <span className="review-label">{t('Preferred sectors')}</span>
                   <span>{individual.preferredSectors || '—'}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Skills</span>
+                  <span className="review-label">{t('Skills')}</span>
                   <span>{individual.skills.length > 0 ? individual.skills.join(', ') : '—'}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Identifier</span>
+                  <span className="review-label">{t('Identifier')}</span>
                   <span>{account.identifierType}</span>
                 </div>
               </div>
             ) : (
               <div className="review-grid">
                 <div className="review-row">
-                  <span className="review-label">Company name</span>
+                  <span className="review-label">{t('Company name')}</span>
                   <span>{company.companyName}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Address</span>
+                  <span className="review-label">{t('Address')}</span>
                   <span>{company.address}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Contact person</span>
+                  <span className="review-label">{t('Contact person')}</span>
                   <span>{company.contactPerson}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Contact email</span>
+                  <span className="review-label">{t('Contact email')}</span>
                   <span>{company.contactEmail}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Contact phone</span>
+                  <span className="review-label">{t('Contact phone')}</span>
                   <span>{company.contactPhone}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Company bio</span>
+                  <span className="review-label">{t('Company bio')}</span>
                   <span>{company.bio || '—'}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Sector</span>
+                  <span className="review-label">{t('Sector')}</span>
                   <span>{company.sector}</span>
                 </div>
                 <div className="review-row">
-                  <span className="review-label">Identifier</span>
+                  <span className="review-label">{t('Identifier')}</span>
                   <span>{account.identifierType}</span>
                 </div>
               </div>
@@ -883,11 +909,11 @@ export default function Register() {
             <>
               {step > 0 && (
                 <button className="button button--ghost" type="button" onClick={previousStep}>
-                  Back
+                  {t('Back')}
                 </button>
               )}
               <button className="button" type="button" onClick={nextStep}>
-                Next
+                {t('Next')}
               </button>
             </>
           ) : (
@@ -908,10 +934,10 @@ export default function Register() {
               </div>
               <div className="stepper__buttons">
                 <button className="button button--ghost" type="button" onClick={previousStep}>
-                  Back
+                  {t('Back')}
                 </button>
                 <button className="button" type="submit" disabled={isSubmitting || !isConfirmed}>
-                  Confirm registration
+                  {t('Confirm registration')}
                 </button>
               </div>
             </>
