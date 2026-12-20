@@ -15,6 +15,7 @@ const LICENSE_LABELS: Record<string, string> = { LIGHT: 'Light vehicle', HEAVY: 
 const formatDate = (value: string) =>
   value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' }) : value;
 import { useI18n } from '../context/I18nContext';
+import MyReports from '../components/MyReports';
 
 const COUNTRY_CODE = '+94';
 
@@ -1061,6 +1062,7 @@ export default function Profile() {
                 </div>
               </section>
             ))}
+            <MyReports />
           </div>
         </section>
       )}

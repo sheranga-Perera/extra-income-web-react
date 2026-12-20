@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { searchIndividuals, IndividualSearchResponse } from '../api/hire';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import ReportButton from '../components/ReportButton';
 
 interface HireFilters {
   skills: string;
@@ -202,6 +203,11 @@ export default function Hire() {
                   {skills.map((skill) => (
                     <span key={`${person.id}-${skill}`} className="job-tag">{skill}</span>
                   ))}
+                </div>
+              )}
+              {person.userId && (
+                <div className="job-card__actions">
+                  <ReportButton targetType="INDIVIDUAL" targetId={person.userId} targetName={person.fullName} />
                 </div>
               )}
             </article>

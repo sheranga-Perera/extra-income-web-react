@@ -2,6 +2,7 @@ import { apiRequest } from './http';
 
 export interface IndividualSearchResponse {
   id: string;
+  userId: string | null;
   fullName: string;
   location: string;
   profession: string;
