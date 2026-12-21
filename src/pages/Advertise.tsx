@@ -3,6 +3,14 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { createAdRequest, type AdRequestResponse } from '../api/ads';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { GateCard, PageContainer, PageHeader } from '../components/Page';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import Notice from '../components/Notice';
 
 const WHATSAPP_NUMBER = '+94775802625';
 
@@ -178,170 +186,163 @@ export default function Advertise() {
     }
   };
 
-  if (!user) {
+  if (!user || !canAdvertise) {
     return (
-      <div className="container">
-        <div className="panel">
-          <h2>{t('Advertise with us')}</h2>
-          <p>{t('Login is required to submit paid advertisements.')}</p>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link className="button" to="/login">{t('Login')}</Link>
-            <Link className="button button--ghost" to="/">{t('Back to Home')}</Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!canAdvertise) {
-    return (
-      <div className="container">
-        <div className="panel">
-          <h2>{t('Advertise with us')}</h2>
-          <p>{t('Only job provider accounts can submit paid advertisements.')}</p>
-          <Link className="button button--ghost" to="/jobs">{t('Back to Jobs')}</Link>
-        </div>
-      </div>
+      <GateCard
+        title={t('Advertise with us')}
+        message={!user
+          ? t('Login is required to submit paid advertisements.')
+          : t('Only job provider accounts can submit paid advertisements.')}
+      >
+        {!user ? (
+          <>
+            <Button asChild><Link to="/login">{t('Login')}</Link></Button>
+            <Button asChild variant="outline"><Link to="/">{t('Back to Home')}</Link></Button>
+          </>
+        ) : (
+          <Button asChild variant="outline"><Link to="/jobs">{t('Back to Jobs')}</Link></Button>
+        )}
+      </GateCard>
     );
   }
 
   return (
-    <div className="container">
-      <div className="jobs-header">
-        <div>
-          <h2>{t('Paid Advertisements')}</h2>
-          <p>{t('Submit ad details and an agent will confirm packages and payment via WhatsApp.')}</p>
-        </div>
-        <div className="jobs-summary">{t('WhatsApp agent: +94 77 000 0000')}</div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title={t('Paid Advertisements')}
+        description={t('Submit ad details and an agent will confirm packages and payment via WhatsApp.')}
+        aside={t('WhatsApp agent: +94 77 000 0000')}
+      />
 
-      <form className="panel jobs-search" onSubmit={handleSubmit} autoComplete="off">
-        {error && <div className="notice notice--error">{t(error)}</div>}
-        {success && <div className="notice">{success}</div>}
-        <div className="jobs-search__fields">
-          <div className="field">
-            <label htmlFor="adCompany">{t('Company name')}</label>
-            <input
+      <Card>
+        <CardContent>
+      <form className="flex flex-col gap-5" onSubmit={handleSubmit} autoComplete="off">
+        {error && <Notice error>{t(error)}</Notice>}
+        {success && <Notice>{success}</Notice>}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field>
+            <FieldLabel htmlFor="adCompany">{t('Company name')}</FieldLabel>
+            <Input
               id="adCompany"
               value={form.companyName}
               onChange={(event) => setForm((prev) => ({ ...prev, companyName: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adContact">{t('Contact person')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adContact">{t('Contact person')}</FieldLabel>
+            <Input
               id="adContact"
               value={form.contactPerson}
               onChange={(event) => setForm((prev) => ({ ...prev, contactPerson: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adEmail">{t('Contact email')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adEmail">{t('Contact email')}</FieldLabel>
+            <Input
               id="adEmail"
               type="email"
               value={form.contactEmail}
               onChange={(event) => setForm((prev) => ({ ...prev, contactEmail: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adPhone">{t('Contact phone')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adPhone">{t('Contact phone')}</FieldLabel>
+            <Input
               id="adPhone"
               value={form.contactPhone}
               onChange={(event) => setForm((prev) => ({ ...prev, contactPhone: event.target.value }))}
               placeholder="+94 7X XXX XXXX"
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adTitle">{t('Ad title')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adTitle">{t('Ad title')}</FieldLabel>
+            <Input
               id="adTitle"
               value={form.adTitle}
               onChange={(event) => setForm((prev) => ({ ...prev, adTitle: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adDescription">{t('Ad description')}</label>
-            <textarea
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adDescription">{t('Ad description')}</FieldLabel>
+            <Textarea
               id="adDescription"
               rows={3}
               value={form.adDescription}
               onChange={(event) => setForm((prev) => ({ ...prev, adDescription: event.target.value }))}
               placeholder={t('Short summary shown to job seekers')}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adType">{t('Ad type')}</label>
-            <select
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adType">{t('Ad type')}</FieldLabel>
+            <NativeSelect className="w-full"
               id="adType"
               value={form.adType}
               onChange={(event) => setForm((prev) => ({ ...prev, adType: event.target.value }))}
             >
-              <option value="Image">{t('Image')}</option>
-              <option value="GIF">GIF</option>
-              <option value="Video">{t('Video')}</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="adGoal">{t('Campaign goal')}</label>
-            <input
+              <NativeSelectOption value="Image">{t('Image')}</NativeSelectOption>
+              <NativeSelectOption value="GIF">GIF</NativeSelectOption>
+              <NativeSelectOption value="Video">{t('Video')}</NativeSelectOption>
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adGoal">{t('Campaign goal')}</FieldLabel>
+            <Input
               id="adGoal"
               value={form.adGoal}
               onChange={(event) => setForm((prev) => ({ ...prev, adGoal: event.target.value }))}
               placeholder={t('Drive applications, brand awareness, event signup')}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adCta">{t('Call to action')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adCta">{t('Call to action')}</FieldLabel>
+            <Input
               id="adCta"
               value={form.cta}
               onChange={(event) => setForm((prev) => ({ ...prev, cta: event.target.value }))}
               placeholder={t('Apply now, Learn more')}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adCtaUrl">{t('Call to action link')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adCtaUrl">{t('Call to action link')}</FieldLabel>
+            <Input
               id="adCtaUrl"
               type="url"
               value={form.ctaUrl}
               onChange={(event) => setForm((prev) => ({ ...prev, ctaUrl: event.target.value }))}
               placeholder="https://example.com/apply"
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adMediaUrl">{t('Media URL (optional)')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adMediaUrl">{t('Media URL (optional)')}</FieldLabel>
+            <Input
               id="adMediaUrl"
               value={form.mediaUrl}
               onChange={(event) => setForm((prev) => ({ ...prev, mediaUrl: event.target.value }))}
               placeholder={t('Link to image/GIF/video')}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adMediaFile">{t('Upload media (image/GIF/video)')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adMediaFile">{t('Upload media (image/GIF/video)')}</FieldLabel>
+            <Input
               id="adMediaFile"
               type="file"
               accept="image/*,video/*"
               onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adMediaNotes">{t('Media notes')}</label>
-            <textarea
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adMediaNotes">{t('Media notes')}</FieldLabel>
+            <Textarea
               id="adMediaNotes"
               rows={3}
               value={form.mediaNotes}
               onChange={(event) => setForm((prev) => ({ ...prev, mediaNotes: event.target.value }))}
               placeholder={t('File size, format, or design requests')}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adViews">{t('Views per day')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adViews">{t('Views per day')}</FieldLabel>
+            <Input
               id="adViews"
               type="number"
               min="0"
@@ -349,10 +350,10 @@ export default function Advertise() {
               value={form.viewsPerDay}
               onChange={(event) => setForm((prev) => ({ ...prev, viewsPerDay: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adMinutes">{t('Minutes per day')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adMinutes">{t('Minutes per day')}</FieldLabel>
+            <Input
               id="adMinutes"
               type="number"
               min="0"
@@ -360,10 +361,10 @@ export default function Advertise() {
               value={form.minutesPerDay}
               onChange={(event) => setForm((prev) => ({ ...prev, minutesPerDay: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adStart">{t('Start date')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adStart">{t('Start date')}</FieldLabel>
+            <Input
               key={`start-${formResetKey}`}
               id="adStart"
               name="startDate"
@@ -372,10 +373,10 @@ export default function Advertise() {
               value={form.startDate}
               onChange={(event) => setForm((prev) => ({ ...prev, startDate: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="adEnd">{t('End date')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="adEnd">{t('End date')}</FieldLabel>
+            <Input
               key={`end-${formResetKey}`}
               id="adEnd"
               name="endDate"
@@ -384,14 +385,13 @@ export default function Advertise() {
               value={form.endDate}
               onChange={(event) => setForm((prev) => ({ ...prev, endDate: event.target.value }))}
             />
-          </div>
+          </Field>
         </div>
-        <div className="jobs-search__actions">
-          <button className="button" type="submit" disabled={submitting}>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={submitting}>
             {submitting ? t('Submitting...') : t('Submit ad request')}
-          </button>
-          <button
-            className="button button--ghost"
+          </Button>
+          <Button variant="outline"
             type="button"
             onClick={() => {
               setForm(initialForm);
@@ -401,16 +401,16 @@ export default function Advertise() {
             }}
           >
             {t('Reset')}
-          </button>
+          </Button>
         </div>
         {requestInfo && (
-          <div className="notice">
+          <Notice>
             Request ID: {requestInfo.id}. Use the button below to coordinate payment on WhatsApp.
-          </div>
+          </Notice>
         )}
-        <div className="jobs-search__actions">
+        <div className="flex flex-wrap gap-2">
           <a
-            className="button button--ghost"
+            className={buttonVariants({ variant: 'outline' })}
             href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildMessage(submittedForm ?? form, requestInfo?.id, submittedMediaFileName))}`}
             target="_blank"
             rel="noreferrer"
@@ -418,10 +418,12 @@ export default function Advertise() {
             {t('Contact via WhatsApp')}
           </a>
         </div>
-        <p className="notice">
+        <p className="text-sm text-muted-foreground">
           {t('An agent will confirm pricing, packages, and payment on WhatsApp. You can also attach media directly in the chat.')}
         </p>
       </form>
-    </div>
+        </CardContent>
+      </Card>
+    </PageContainer>
   );
 }

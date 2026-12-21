@@ -1,6 +1,11 @@
 import { FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import PasswordInput from '../components/PasswordInput';
+import Notice from '../components/Notice';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 
@@ -61,38 +66,48 @@ export default function Login() {
   }
 
   return (
-    <div className="container">
-      <form className="form" onSubmit={handleSubmit}>
-        <h2>{t('login')}</h2>
-        {error && <div className="notice notice--error">{t(error)}</div>}
-        <div className="field">
-          <label htmlFor="username">{t('username')}</label>
-          <input
-            id="username"
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              clearError('username');
-            }}
-            className={fieldErrors.username ? 'input--error' : undefined}
-          />
-          {fieldErrors.username && <span className="field__error">{fieldErrors.username}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="password">{t('password')}</label>
-          <PasswordInput
-            id="password"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              clearError('password');
-            }}
-            className={fieldErrors.password ? 'input--error' : undefined}
-          />
-          {fieldErrors.password && <span className="field__error">{fieldErrors.password}</span>}
-        </div>
-        <button className="button" type="submit" disabled={isSubmitting}>{t('login')}</button>
-      </form>
-    </div>
+    <main className="mx-auto w-full max-w-md px-4 py-12">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl">{t('login')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} noValidate>
+            <FieldGroup>
+              {error && <Notice error>{t(error)}</Notice>}
+              <Field data-invalid={!!fieldErrors.username}>
+                <FieldLabel htmlFor="username">{t('username')}</FieldLabel>
+                <Input
+                  id="username"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    clearError('username');
+                  }}
+                  aria-invalid={!!fieldErrors.username}
+                />
+                {fieldErrors.username && <FieldError>{fieldErrors.username}</FieldError>}
+              </Field>
+              <Field data-invalid={!!fieldErrors.password}>
+                <FieldLabel htmlFor="password">{t('password')}</FieldLabel>
+                <PasswordInput
+                  id="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearError('password');
+                  }}
+                  aria-invalid={!!fieldErrors.password}
+                />
+                {fieldErrors.password && <FieldError>{fieldErrors.password}</FieldError>}
+              </Field>
+              <Button size="lg" type="submit" disabled={isSubmitting}>{t('login')}</Button>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
+    </main>
   );
 }

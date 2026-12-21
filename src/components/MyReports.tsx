@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { fetchMyReports, reportReasonLabels, type ReportResponse } from '../api/reports';
 import { useI18n } from '../context/I18nContext';
+import Notice from './Notice';
+import { Meta, MetaGrid } from './Page';
 
 const statusLabels: Record<ReportResponse['status'], string> = {
   OPEN: 'Under review',
@@ -25,30 +28,23 @@ export default function MyReports() {
   }
 
   return (
-    <section className="profile-section">
-      <h3>{t('My reports')}</h3>
-      {error && <div className="notice notice--error">{t(error)}</div>}
-      <div className="applications-list">
+    <section className="flex flex-col gap-3">
+      <h3 className="text-lg font-semibold">{t('My reports')}</h3>
+      {error && <Notice error>{t(error)}</Notice>}
+      <div className="flex flex-col gap-3">
         {reports?.map((report) => (
-          <article key={report.id} className="application-row">
-            <div>
-              <h4>{report.targetLabel || t('No longer available')}</h4>
-              <p>{t(reportReasonLabels[report.reason])}</p>
-            </div>
-            <div>
-              <span className="job-meta__label">{t('Status')}</span>
-              <span>{t(statusLabels[report.status])}</span>
-            </div>
-            <div>
-              <span className="job-meta__label">{t('Reported')}</span>
-              <span>{formatDate(report.createdAt)}</span>
-            </div>
-            {report.resolutionNote && (
+          <article key={report.id} className="flex flex-col gap-3 rounded-xl border bg-white p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <span className="job-meta__label">{t('Moderator note')}</span>
-                <span>{report.resolutionNote}</span>
+                <h4 className="font-semibold">{report.targetLabel || t('No longer available')}</h4>
+                <p className="text-sm text-muted-foreground">{t(reportReasonLabels[report.reason])}</p>
               </div>
-            )}
+              <Badge variant={report.status === 'OPEN' ? 'secondary' : 'outline'}>{t(statusLabels[report.status])}</Badge>
+            </div>
+            <MetaGrid>
+              <Meta label={t('Reported')}>{formatDate(report.createdAt)}</Meta>
+              {report.resolutionNote && <Meta label={t('Moderator note')}>{report.resolutionNote}</Meta>}
+            </MetaGrid>
           </article>
         ))}
       </div>

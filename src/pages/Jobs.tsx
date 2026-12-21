@@ -23,6 +23,14 @@ import { useI18n } from '../context/I18nContext';
 import ReportButton from '../components/ReportButton';
 import { fetchActiveAds, type ActiveAdResponse } from '../api/ads';
 import { fetchCompanySectors, fetchJobContractTypes } from '../api/metadata';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import Notice from '../components/Notice';
+import { GateCard, PageContainer, PageHeader } from '../components/Page';
 
 interface JobFilters {
   q: string;
@@ -529,98 +537,88 @@ export default function Jobs() {
 
   if (!user) {
     return (
-      <div className="container">
-        <div className="panel">
-          <h2>{t('Job Feed')}</h2>
-          <p>{t('Login is required to browse job posts.')}</p>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link className="button" to="/login">{t('Login')}</Link>
-            <Link className="button button--ghost" to="/">{t('Back to Home')}</Link>
-          </div>
-        </div>
-      </div>
+      <GateCard title={t('Job Feed')} message={t('Login is required to browse job posts.')}>
+        <Link className={buttonVariants()} to="/login">{t('Login')}</Link>
+        <Link className={buttonVariants({ variant: 'outline' })} to="/">{t('Back to Home')}</Link>
+      </GateCard>
     );
   }
 
   return (
-    <div className="container">
-      <div className="jobs-header">
-        <div>
-          <h2>{t('Job Feed')}</h2>
-          <p>{t('Discover part-time opportunities and job provider postings.')}</p>
-        </div>
-        <div className="jobs-summary">
-          {loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobs.length })}
-        </div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title={t('Job Feed')}
+        description={t('Discover part-time opportunities and job provider postings.')}
+        aside={loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobs.length })}
+      />
 
-      <form className="panel jobs-search" onSubmit={handleSearch}>
-        <div className="jobs-search__fields">
-          <div className="field">
-            <label htmlFor="jobQuery">{t('Search')}</label>
-            <input
+      <form className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs" onSubmit={handleSearch}>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field>
+            <FieldLabel htmlFor="jobQuery">{t('Search')}</FieldLabel>
+            <Input
               id="jobQuery"
               placeholder={t('Search by title, job provider, or description')}
               value={filters.q}
               onChange={(event) => setFilters((prev) => ({ ...prev, q: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="jobCategory">{t('Category')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="jobCategory">{t('Category')}</FieldLabel>
+            <Input
               id="jobCategory"
               placeholder={t('Education, Food, Transport...')}
               value={filters.category}
               onChange={(event) => setFilters((prev) => ({ ...prev, category: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="jobSector">{t('Sector')}</label>
-            <select
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="jobSector">{t('Sector')}</FieldLabel>
+            <NativeSelect className="w-full"
               id="jobSector"
               value={filters.sector}
               onChange={(event) => setFilters((prev) => ({ ...prev, sector: event.target.value }))}
             >
-              <option value="">{t('All sectors')}</option>
+              <NativeSelectOption value="">{t('All sectors')}</NativeSelectOption>
               {companySectors.map((sector) => (
-                <option key={sector} value={sector}>{sector}</option>
+                <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
               ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="jobLocation">{t('Location')}</label>
-            <input
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="jobLocation">{t('Location')}</FieldLabel>
+            <Input
               id="jobLocation"
               placeholder={t('Colombo, Kandy, Galle')}
               value={filters.location}
               onChange={(event) => setFilters((prev) => ({ ...prev, location: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="jobContractType">{t('Contract type')}</label>
-            <select
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="jobContractType">{t('Contract type')}</FieldLabel>
+            <NativeSelect className="w-full"
               id="jobContractType"
               value={filters.contractType}
               onChange={(event) => setFilters((prev) => ({ ...prev, contractType: event.target.value }))}
             >
-              <option value="">{t('All contract types')}</option>
+              <NativeSelectOption value="">{t('All contract types')}</NativeSelectOption>
               {contractTypes.map((contractType) => (
-                <option key={contractType} value={contractType}>{contractType}</option>
+                <NativeSelectOption key={contractType} value={contractType}>{contractType}</NativeSelectOption>
               ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="jobContractDuration">{t('Contract duration')}</label>
-            <input
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="jobContractDuration">{t('Contract duration')}</FieldLabel>
+            <Input
               id="jobContractDuration"
               placeholder={t('3 months')}
               value={filters.contractDuration}
               onChange={(event) => setFilters((prev) => ({ ...prev, contractDuration: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="jobMinRate">{t('Hourly rate min (LKR)')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="jobMinRate">{t('Hourly rate min (LKR)')}</FieldLabel>
+            <Input
               id="jobMinRate"
               type="number"
               min="0"
@@ -628,10 +626,10 @@ export default function Jobs() {
               value={filters.minRate}
               onChange={(event) => setFilters((prev) => ({ ...prev, minRate: event.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="jobMaxRate">{t('Hourly rate max (LKR)')}</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="jobMaxRate">{t('Hourly rate max (LKR)')}</FieldLabel>
+            <Input
               id="jobMaxRate"
               type="number"
               min="0"
@@ -639,59 +637,58 @@ export default function Jobs() {
               value={filters.maxRate}
               onChange={(event) => setFilters((prev) => ({ ...prev, maxRate: event.target.value }))}
             />
-          </div>
+          </Field>
         </div>
-        <div className="jobs-search__actions">
-          <button className="button" type="submit">{t('Search')}</button>
-          <button className="button button--ghost" type="button" onClick={handleClear}>{t('Clear')}</button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit">{t('Search')}</Button>
+          <Button variant="outline" type="button" onClick={handleClear}>{t('Clear')}</Button>
         </div>
       </form>
 
       {canApply && (
-        <section className="panel applications-panel">
-          <div className="applications-panel__header">
+        <section className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3>{t('My applications')}</h3>
               <p>{t('Jobs you have already applied for.')}</p>
             </div>
-            <span className="jobs-summary">
+            <span className="text-sm font-medium text-muted-foreground">
               {appliedJobsLoading ? t('Loading...') : t('{count} applications', { count: appliedJobs.length })}
             </span>
           </div>
-          {appliedJobsError && <div className="notice notice--error">{t(appliedJobsError)}</div>}
+          {appliedJobsError && <Notice error>{t(appliedJobsError)}</Notice>}
           {!appliedJobsLoading && appliedJobs.length === 0 && !appliedJobsError && (
-            <div className="notice">{t('You have not applied for any jobs yet.')}</div>
+            <Notice>{t('You have not applied for any jobs yet.')}</Notice>
           )}
           {appliedJobs.length > 0 && (
-            <div className="applications-list">
+            <div className="flex flex-col gap-3">
               {appliedJobs.map((application) => (
-                <article key={application.applicationId} className="application-row">
+                <article key={application.applicationId} className="grid gap-3 rounded-lg border bg-white p-4 text-sm sm:grid-cols-[2fr_repeat(3,minmax(0,1fr))] sm:items-center [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
                   <div>
                     <h4>{application.job.title}</h4>
                     <p>{application.job.companyName}</p>
                   </div>
                   <div>
-                    <span className="job-meta__label">{t('Applied')}</span>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Applied')}</span>
                     <span>{formatDate(application.appliedAt)}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">{t('Status')}</span>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Status')}</span>
                     <span>{t(applicationStatusLabels[application.status] ?? application.status)}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">{t('CV')}</span>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('CV')}</span>
                     <span>{application.cvUploaded ? t('Uploaded') : t('Not uploaded')}</span>
                   </div>
                   {canWithdraw(application.status) && (
                     <div>
-                      <button
-                        className="button button--ghost"
+                      <Button variant="outline"
                         type="button"
                         disabled={busyActionId === application.applicationId}
                         onClick={() => handleWithdraw(application)}
                       >
                         {busyActionId === application.applicationId ? t('Withdrawing...') : t('Withdraw')}
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </article>
@@ -701,12 +698,12 @@ export default function Jobs() {
         </section>
       )}
 
-      <div className="jobs-layout">
-        <section className="jobs-feed">
-          {error && <div className="notice notice--error">{t(error)}</div>}
-          {applicationNotice && <div className="notice">{applicationNotice}</div>}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section className="flex min-w-0 flex-col gap-4">
+          {error && <Notice error>{t(error)}</Notice>}
+          {applicationNotice && <Notice>{applicationNotice}</Notice>}
           {!loading && jobs.length === 0 && (
-            <div className="panel jobs-empty">
+            <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs items-center text-center">
               <h3>{t('No matching jobs')}</h3>
               <p>{t('Try adjusting your search filters.')}</p>
             </div>
@@ -718,55 +715,55 @@ export default function Jobs() {
             const cvRequirement = job.cvRequirement ?? 'NOT_REQUIRED';
             const showCvUpload = canApply && cvRequirement !== 'NOT_REQUIRED' && !isApplied;
             return (
-              <article key={job.id} className="job-card">
-                <div className="job-card__header">
+              <article key={job.id} className="flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3>
                       {job.title}
-                      {job.status === 'CLOSED' && <span className="job-tag" style={{ marginLeft: '0.5rem' }}>{t('Closed')}</span>}
-                      {job.status === 'HIDDEN' && <span className="job-tag job-tag--danger" style={{ marginLeft: '0.5rem' }}>{t('Hidden by admin')}</span>}
+                      {job.status === 'CLOSED' && <Badge variant="secondary" className="ml-2 align-middle">{t('Closed')}</Badge>}
+                      {job.status === 'HIDDEN' && <Badge variant="destructive" className="ml-2 align-middle">{t('Hidden by admin')}</Badge>}
                     </h3>
-                    <p className="job-company">{job.companyName}</p>
+                    <p className="text-sm text-muted-foreground">{job.companyName}</p>
                   </div>
-                  <span className="job-date">{formatDate(job.createdAt)}</span>
+                  <span className="text-sm text-muted-foreground">{formatDate(job.createdAt)}</span>
                 </div>
-                <p className="job-description">{job.description}</p>
-                <div className="job-meta">
+                <p className="text-sm whitespace-pre-line">{job.description}</p>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 text-sm [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
                   <div>
-                    <span className="job-meta__label">{t('Hours per week')}</span>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Hours per week')}</span>
                     <span>{job.hoursPerWeek ?? t('Not set')}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">{t('Hourly rate')}</span>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Hourly rate')}</span>
                     <span>{t(formatMoney(job.hourlyRate))}</span>
                   </div>
                   <div>
-                    <span className="job-meta__label">{t('Contract')}</span>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Contract')}</span>
                     <span>
                       {job.contractType ? `${job.contractType} • ` : ''}
                       {job.contractDuration}
                     </span>
                   </div>
                   <div>
-                    <span className="job-meta__label">{t('CV')}</span>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('CV')}</span>
                     <span>{t(cvRequirementLabels[cvRequirement])}</span>
                   </div>
                 </div>
                 {tags.length > 0 && (
-                  <div className="job-tags">
+                  <div className="flex flex-wrap gap-1.5">
                     {tags.map((tag) => (
-                      <span key={`${job.id}-${tag}`} className="job-tag">{tag}</span>
+                      <Badge key={`${job.id}-${tag}`} variant="secondary">{tag}</Badge>
                     ))}
                   </div>
                 )}
                 {canApply && (
-                  <div className="job-card__actions">
+                  <div className="flex flex-wrap items-end gap-2">
                     {showCvUpload && (
-                      <div className="field job-card__cv-field">
-                        <label htmlFor={`job-cv-${job.id}`}>
+                      <Field className="min-w-[min(100%,280px)] flex-1 w-auto">
+                        <FieldLabel htmlFor={`job-cv-${job.id}`}>
                           {cvRequirement === 'REQUIRED' ? t('CV (required)') : t('CV (optional)')}
-                        </label>
-                        <input
+                        </FieldLabel>
+                        <Input
                           id={`job-cv-${job.id}`}
                           type="file"
                           accept=".pdf,.doc,.docx,image/*"
@@ -775,23 +772,21 @@ export default function Jobs() {
                             setApplicationCvFiles((prev) => ({ ...prev, [job.id]: file }));
                           }}
                         />
-                      </div>
+                      </Field>
                     )}
                     <ReportButton targetType="JOB" targetId={job.id} targetName={job.title} />
-                    <button
-                      className="button"
+                    <Button
                       type="button"
                       disabled={isApplied || isApplying}
                       onClick={() => handleApply(job)}
                     >
                       {isApplied ? t('Applied') : isApplying ? t('Applying...') : t('Apply')}
-                    </button>
+                    </Button>
                   </div>
                 )}
                 {canViewApplicants && (
-                  <div className="job-card__actions">
-                    <button
-                      className="button button--ghost"
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Button variant="outline"
                       type="button"
                       disabled={applicantsLoadingJobId === job.id}
                       onClick={() => handleToggleApplicants(job.id)}
@@ -801,78 +796,76 @@ export default function Jobs() {
                         : expandedApplicantsJobId === job.id
                           ? t('Hide applicants')
                           : t('View applicants')}
-                    </button>
-                    <button className="button button--ghost" type="button" onClick={() => handleStartEdit(job)}>
+                    </Button>
+                    <Button variant="outline" type="button" onClick={() => handleStartEdit(job)}>
                       {t('Edit')}
-                    </button>
+                    </Button>
                     {job.status !== 'HIDDEN' && (
-                      <button
-                        className="button button--ghost"
+                      <Button variant="outline"
                         type="button"
                         disabled={busyActionId === job.id}
                         onClick={() => handleToggleJobStatus(job)}
                       >
                         {job.status === 'OPEN' ? t('Close job') : t('Reopen job')}
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      className="button button--ghost"
+                    <Button variant="outline"
                       type="button"
                       disabled={busyActionId === job.id}
                       onClick={() => handleDeleteJob(job)}
                     >
                       {t('Delete')}
-                    </button>
+                    </Button>
                   </div>
                 )}
                 {canViewApplicants && expandedApplicantsJobId === job.id && (
-                  <div className="applicants-panel">
-                    {applicantsError && <div className="notice notice--error">{t(applicantsError)}</div>}
-                    {applicantsLoadingJobId === job.id && <div className="notice">{t('Loading applicants...')}</div>}
+                  <div className="flex flex-col gap-3 border-t pt-4">
+                    {applicantsError && <Notice error>{t(applicantsError)}</Notice>}
+                    {applicantsLoadingJobId === job.id && <Notice>{t('Loading applicants...')}</Notice>}
                     {applicantsByJobId[job.id]?.length === 0 && applicantsLoadingJobId !== job.id && (
-                      <div className="notice">{t('No applicants yet.')}</div>
+                      <Notice>{t('No applicants yet.')}</Notice>
                     )}
                     {applicantsByJobId[job.id]?.map((applicant) => (
-                      <article key={applicant.applicationId} className="applicant-card">
-                        <div className="applicant-card__header">
+                      <article key={applicant.applicationId} className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <h4>{applicant.fullName || t('Unnamed applicant')}</h4>
                             <p>{applicant.profession || t('Profession not specified')}</p>
                           </div>
                           <div>
-                            <span className="job-tag">{t(applicationStatusLabels[applicant.status] ?? applicant.status)}</span>
-                            <span className="job-date"> {formatDate(applicant.appliedAt)}</span>
+                            <Badge variant="secondary">{t(applicationStatusLabels[applicant.status] ?? applicant.status)}</Badge>
+                            <span className="text-sm text-muted-foreground"> {formatDate(applicant.appliedAt)}</span>
                           </div>
                         </div>
                         {applicant.status === 'WITHDRAWN' ? (
-                          <p className="job-date">{t('Contact details hidden — this applicant withdrew.')}</p>
+                          <p className="text-sm text-muted-foreground">{t('Contact details hidden — this applicant withdrew.')}</p>
                         ) : (
-                        <div className="job-meta">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 text-sm [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
                           <div>
-                            <span className="job-meta__label">{t('Phone')}</span>
+                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Phone')}</span>
                             <span>{applicant.phone || t('Not provided')}</span>
                           </div>
                           <div>
-                            <span className="job-meta__label">{t('Email')}</span>
+                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Email')}</span>
                             <span>{applicant.email || t('Not provided')}</span>
                           </div>
                           <div>
-                            <span className="job-meta__label">{t('Location')}</span>
+                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Location')}</span>
                             <span>{applicant.location || t('Not provided')}</span>
                           </div>
                         </div>
                         )}
                         {applicant.skills && (
-                          <div className="job-tags">
+                          <div className="flex flex-wrap gap-1.5">
                             {applicant.skills.split(',').map((skill) => skill.trim()).filter(Boolean).map((skill) => (
-                              <span key={`${applicant.applicationId}-${skill}`} className="job-tag">{skill}</span>
+                              <Badge key={`${applicant.applicationId}-${skill}`} variant="secondary">{skill}</Badge>
                             ))}
                           </div>
                         )}
-                        <div className="job-card__actions">
+                        <div className="flex flex-wrap items-end gap-2">
                           {applicant.cvUploaded && applicant.cvDocument ? (
                             <a
-                              className="button button--ghost"
+                              className={buttonVariants({ variant: 'outline' })}
                               href={applicant.cvDocument}
                               target="_blank"
                               rel="noreferrer"
@@ -881,7 +874,7 @@ export default function Jobs() {
                               {t('View CV')}
                             </a>
                           ) : applicant.status !== 'WITHDRAWN' && (
-                            <span className="job-date">{t('No CV uploaded')}</span>
+                            <span className="text-sm text-muted-foreground">{t('No CV uploaded')}</span>
                           )}
                           <ReportButton
                             targetType="APPLICATION"
@@ -889,15 +882,15 @@ export default function Jobs() {
                             targetName={applicant.fullName}
                           />
                           {(companyActionsByStatus[applicant.status] ?? []).map((action) => (
-                            <button
+                            <Button
                               key={action.status}
-                              className={action.status === 'REJECTED' ? 'button button--ghost' : 'button'}
+                              variant={action.status === 'REJECTED' ? 'outline' : 'default'}
                               type="button"
                               disabled={busyActionId === applicant.applicationId}
                               onClick={() => handleApplicantAction(applicant, action.status)}
                             >
                               {t(action.label)}
-                            </button>
+                            </Button>
                           ))}
                         </div>
                       </article>
@@ -910,71 +903,71 @@ export default function Jobs() {
         </section>
 
         {canCreate && (
-          <aside className="jobs-sidebar jobs-sidebar--form">
-            <div className="panel">
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-20 order-first lg:order-none">
+            <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
               <h3>{editingJobId ? t('Edit job') : t('Post a job')}</h3>
-              <p>
+              <p className="text-sm text-muted-foreground">
                 {editingJobId
                   ? t('Update the details of your job post.')
                   : t('Job provider accounts can list open roles for job seekers.')}
               </p>
-              {formError && <div className="notice notice--error">{t(formError)}</div>}
-              {formSuccess && <div className="notice">{formSuccess}</div>}
-              <form className="jobs-form" onSubmit={handleCreate}>
-                <div className="field">
-                  <label htmlFor="jobTitle">{t('Job title')}</label>
-                  <input
+              {formError && <Notice error>{t(formError)}</Notice>}
+              {formSuccess && <Notice>{formSuccess}</Notice>}
+              <form className="flex flex-col gap-4" onSubmit={handleCreate}>
+                <Field>
+                  <FieldLabel htmlFor="jobTitle">{t('Job title')}</FieldLabel>
+                  <Input
                     id="jobTitle"
                     value={form.title}
                     onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
                     placeholder={t('Part-time barista')}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="jobDescription">{t('Description')}</label>
-                  <textarea
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobDescription">{t('Description')}</FieldLabel>
+                  <Textarea
                     id="jobDescription"
                     rows={4}
                     value={form.description}
                     onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
                     placeholder={t('Describe responsibilities, shift times, and requirements')}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="jobCategoryInput">{t('Category')}</label>
-                  <input
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobCategoryInput">{t('Category')}</FieldLabel>
+                  <Input
                     id="jobCategoryInput"
                     value={form.category}
                     onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value }))}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="jobSectorInput">{t('Sector')}</label>
-                  <select
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobSectorInput">{t('Sector')}</FieldLabel>
+                  <NativeSelect className="w-full"
                     id="jobSectorInput"
                     value={form.sector}
                     onChange={(event) => setForm((prev) => ({ ...prev, sector: event.target.value }))}
                   >
-                    <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
+                    <NativeSelectOption value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</NativeSelectOption>
                     {form.sector && !companySectors.includes(form.sector) && (
-                      <option value={form.sector}>{form.sector}</option>
+                      <NativeSelectOption value={form.sector}>{form.sector}</NativeSelectOption>
                     )}
                     {companySectors.map((sector) => (
-                      <option key={sector} value={sector}>{sector}</option>
+                      <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
                     ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="jobLocationInput">{t('Location')}</label>
-                  <input
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobLocationInput">{t('Location')}</FieldLabel>
+                  <Input
                     id="jobLocationInput"
                     value={form.location}
                     onChange={(event) => setForm((prev) => ({ ...prev, location: event.target.value }))}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="jobHours">{t('Hours per week')}</label>
-                  <input
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobHours">{t('Hours per week')}</FieldLabel>
+                  <Input
                     id="jobHours"
                     type="number"
                     min="1"
@@ -983,10 +976,10 @@ export default function Jobs() {
                     value={form.hoursPerWeek}
                     onChange={(event) => setForm((prev) => ({ ...prev, hoursPerWeek: event.target.value }))}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="jobRate">{t('Hourly rate (LKR)')}</label>
-                  <input
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobRate">{t('Hourly rate (LKR)')}</FieldLabel>
+                  <Input
                     id="jobRate"
                     type="number"
                     min="1"
@@ -994,35 +987,35 @@ export default function Jobs() {
                     value={form.hourlyRate}
                     onChange={(event) => setForm((prev) => ({ ...prev, hourlyRate: event.target.value }))}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="jobContractTypeInput">{t('Contract type')}</label>
-                  <select
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobContractTypeInput">{t('Contract type')}</FieldLabel>
+                  <NativeSelect className="w-full"
                     id="jobContractTypeInput"
                     value={form.contractType}
                     onChange={(event) => setForm((prev) => ({ ...prev, contractType: event.target.value }))}
                   >
-                    <option value="">{contractTypes.length > 0 ? t('Select contract type') : t('Loading contract types...')}</option>
+                    <NativeSelectOption value="">{contractTypes.length > 0 ? t('Select contract type') : t('Loading contract types...')}</NativeSelectOption>
                     {form.contractType && !contractTypes.includes(form.contractType) && (
-                      <option value={form.contractType}>{form.contractType}</option>
+                      <NativeSelectOption value={form.contractType}>{form.contractType}</NativeSelectOption>
                     )}
                     {contractTypes.map((contractType) => (
-                      <option key={contractType} value={contractType}>{contractType}</option>
+                      <NativeSelectOption key={contractType} value={contractType}>{contractType}</NativeSelectOption>
                     ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="jobContractDurationInput">{t('Contract duration')}</label>
-                  <input
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobContractDurationInput">{t('Contract duration')}</FieldLabel>
+                  <Input
                     id="jobContractDurationInput"
                     value={form.contractDuration}
                     onChange={(event) => setForm((prev) => ({ ...prev, contractDuration: event.target.value }))}
                     placeholder={t('3 months')}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="jobCvRequirement">{t('CV requirement')}</label>
-                  <select
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobCvRequirement">{t('CV requirement')}</FieldLabel>
+                  <NativeSelect className="w-full"
                     id="jobCvRequirement"
                     value={form.cvRequirement}
                     onChange={(event) => setForm((prev) => ({
@@ -1030,38 +1023,38 @@ export default function Jobs() {
                       cvRequirement: event.target.value as CvRequirement
                     }))}
                   >
-                    <option value="REQUIRED">{t('Required')}</option>
-                    <option value="OPTIONAL">{t('Optional')}</option>
-                    <option value="NOT_REQUIRED">{t('Not Required')}</option>
-                  </select>
-                </div>
-                <button className="button" type="submit">{editingJobId ? t('Save changes') : t('Publish Job')}</button>
+                    <NativeSelectOption value="REQUIRED">{t('Required')}</NativeSelectOption>
+                    <NativeSelectOption value="OPTIONAL">{t('Optional')}</NativeSelectOption>
+                    <NativeSelectOption value="NOT_REQUIRED">{t('Not Required')}</NativeSelectOption>
+                  </NativeSelect>
+                </Field>
+                <Button type="submit">{editingJobId ? t('Save changes') : t('Publish Job')}</Button>
                 {editingJobId && (
-                  <button className="button button--ghost" type="button" onClick={handleCancelEdit}>
+                  <Button variant="outline" type="button" onClick={handleCancelEdit}>
                     {t('Cancel')}
-                  </button>
+                  </Button>
                 )}
               </form>
             </div>
           </aside>
         )}
         {showAds && !adsError && (
-          <aside className="jobs-sidebar">
-            <div className="panel ads-panel">
-              <div className="ads-panel__header">
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+            <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3>{t('Paid Advertisements')}</h3>
-                  <p>{t('Sponsored offers selected for job seekers.')}</p>
+                  <p className="text-sm text-muted-foreground">{t('Sponsored offers selected for job seekers.')}</p>
                 </div>
-                <span className="ad-badge">{t('Sponsored')}</span>
+                <Badge variant="secondary">{t('Sponsored')}</Badge>
               </div>
-              <div className="ads-list">
-                {adsLoading && <div className="notice">{t('Loading ads...')}</div>}
+              <div className="flex flex-col gap-3">
+                {adsLoading && <Notice>{t('Loading ads...')}</Notice>}
                 {!adsLoading && ads.length === 0 && (
-                  <div className="notice">{t('No sponsored ads available yet.')}</div>
+                  <Notice>{t('No sponsored ads available yet.')}</Notice>
                 )}
                 {ads.map((ad) => (
-                  <article key={ad.id} className="ad-card">
+                  <article key={ad.id} className="overflow-hidden rounded-lg border bg-white">
                     {getAdMediaSource(ad) && (
                       <div className="ad-media">
                         {isVideoAd(ad) ? (
@@ -1086,13 +1079,13 @@ export default function Jobs() {
                         <span className="ad-media__fallback">{t('Media unavailable')}</span>
                       </div>
                     )}
-                    <div className="ad-body">
-                      <span className="ad-client">{ad.companyName}</span>
+                    <div className="flex flex-col gap-2 p-3">
+                      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{ad.companyName}</span>
                       <h4>{ad.adTitle}</h4>
-                      <p>{ad.adDescription}</p>
+                      <p className="text-sm text-muted-foreground">{ad.adDescription}</p>
                       {ad.cta && normalizeExternalUrl(ad.ctaUrl) && (
                         <a
-                          className="button button--ghost"
+                          className={buttonVariants({ variant: 'outline' })}
                           href={normalizeExternalUrl(ad.ctaUrl) ?? undefined}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -1104,13 +1097,13 @@ export default function Jobs() {
                   </article>
                 ))}
               </div>
-              <div className="notice">
+              <p className="text-sm text-muted-foreground">
                 {t('Companies can submit paid ads from the Advertise page and confirm payment via WhatsApp.')}
-              </div>
+              </p>
             </div>
           </aside>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }
