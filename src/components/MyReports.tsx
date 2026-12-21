@@ -9,7 +9,7 @@ const statusLabels: Record<ReportResponse['status'], string> = {
 };
 
 export default function MyReports() {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const [reports, setReports] = useState<ReportResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +41,7 @@ export default function MyReports() {
             </div>
             <div>
               <span className="job-meta__label">{t('Reported')}</span>
-              <span>{new Date(report.createdAt).toLocaleDateString('en-LK', { dateStyle: 'medium' })}</span>
+              <span>{formatDate(report.createdAt)}</span>
             </div>
             {report.resolutionNote && (
               <div>

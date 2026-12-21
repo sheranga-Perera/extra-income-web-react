@@ -128,18 +128,6 @@ const formatMoney = (value?: number | null) => {
   return `LKR ${Number(value).toLocaleString('en-LK')}`;
 };
 
-const formatDate = (value: string) => {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return parsed.toLocaleDateString('en-LK', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  });
-};
-
 const normalizeOptional = (value: string) => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
@@ -214,7 +202,7 @@ const normalizeExternalUrl = (value?: string | null) => {
 
 export default function Jobs() {
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const [jobs, setJobs] = useState<JobPostResponse[]>([]);
   const [filters, setFilters] = useState<JobFilters>(initialFilters);
   const [form, setForm] = useState<JobFormState>(initialForm);
