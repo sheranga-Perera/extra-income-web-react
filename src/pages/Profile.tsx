@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   fetchProfile,
@@ -13,6 +13,15 @@ const LICENSE_LABELS: Record<string, string> = { LIGHT: 'Light vehicle', HEAVY: 
 
 import { useI18n } from '../context/I18nContext';
 import MyReports from '../components/MyReports';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import Notice from '../components/Notice';
+import { PageContainer } from '../components/Page';
 
 const COUNTRY_CODE = '+94';
 
@@ -298,8 +307,12 @@ export default function Profile() {
     setSkillDraft('');
   }, [individual.skills, skillDraft]);
 
+  // The preview dialog opens from state (not a DialogTrigger), so focus goes back to the opening button by hand.
+  const previewOpenerRef = useRef<HTMLElement | null>(null);
+
   const previewNicImage = useCallback(async (title: string, file: File | null, savedImage: string) => {
     setError(null);
+    previewOpenerRef.current = document.activeElement as HTMLElement | null;
     if (file) {
       try {
         setNicPreview({ title, src: await readFileAsDataUrl(file) });
@@ -318,18 +331,18 @@ export default function Profile() {
     if (role === 'COMPANY') {
       return (
         <>
-          <div className="field">
-            <label htmlFor="profile-field-1">{t('Profile picture')}</label>
-            <div className="profile-picture-editor">
-              <div className="profile-picture-editor__preview">
+          <Field>
+            <FieldLabel htmlFor="profile-field-1">{t('Profile picture')}</FieldLabel>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="grid size-22 place-items-center overflow-hidden rounded-full border bg-muted text-2xl font-bold [&>img]:size-full [&>img]:object-cover">
                 {company.profilePicture ? (
                   <img src={company.profilePicture} alt={t('Profile')} />
                 ) : (
                   <span>{(company.companyName || user?.username || 'C').slice(0, 1).toUpperCase()}</span>
                 )}
               </div>
-              <div className="profile-picture-editor__controls">
-                <input id="profile-field-1"
+              <div className="grid gap-3">
+                <Input id="profile-field-1"
                   type="file"
                   accept="image/*"
                   onChange={(e) => {
@@ -343,74 +356,73 @@ export default function Profile() {
                   }}
                 />
                 {company.profilePicture && (
-                  <button
-                    className="button button--ghost"
+                  <Button variant="outline"
                     type="button"
                     onClick={() => {
                       setCompany((prev) => ({ ...prev, profilePicture: '' }));
                     }}
                   >
                     {t('Remove')}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-2">{t('companyName')}</label>
-            <input id="profile-field-2"
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-2">{t('companyName')}</FieldLabel>
+            <Input id="profile-field-2"
               value={company.companyName}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, companyName: e.target.value }));
                 clearError('companyName');
               }}
-              className={fieldErrors.companyName ? 'input--error' : undefined}
+              aria-invalid={!!(fieldErrors.companyName)}
             />
-            {fieldErrors.companyName && <span className="field__error">{fieldErrors.companyName}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-3">{t('registrationNumber')}</label>
-            <input id="profile-field-3"
+            {fieldErrors.companyName && <FieldError>{fieldErrors.companyName}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-3">{t('registrationNumber')}</FieldLabel>
+            <Input id="profile-field-3"
               value={company.registrationNumber}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, registrationNumber: e.target.value }));
                 clearError('registrationNumber');
               }}
-              className={fieldErrors.registrationNumber ? 'input--error' : undefined}
+              aria-invalid={!!(fieldErrors.registrationNumber)}
             />
-            {fieldErrors.registrationNumber && <span className="field__error">{fieldErrors.registrationNumber}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-4">{t('contactPerson')}</label>
-            <input id="profile-field-4"
+            {fieldErrors.registrationNumber && <FieldError>{fieldErrors.registrationNumber}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-4">{t('contactPerson')}</FieldLabel>
+            <Input id="profile-field-4"
               value={company.contactPerson}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, contactPerson: e.target.value }));
                 clearError('contactPerson');
               }}
-              className={fieldErrors.contactPerson ? 'input--error' : undefined}
+              aria-invalid={!!(fieldErrors.contactPerson)}
             />
-            {fieldErrors.contactPerson && <span className="field__error">{fieldErrors.contactPerson}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-5">{t('contactEmail')}</label>
-            <input id="profile-field-5"
+            {fieldErrors.contactPerson && <FieldError>{fieldErrors.contactPerson}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-5">{t('contactEmail')}</FieldLabel>
+            <Input id="profile-field-5"
               value={company.contactEmail}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, contactEmail: e.target.value }));
                 clearError('contactEmail');
               }}
-              className={fieldErrors.contactEmail ? 'input--error' : undefined}
+              aria-invalid={!!(fieldErrors.contactEmail)}
             />
-            {fieldErrors.contactEmail && <span className="field__error">{fieldErrors.contactEmail}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-6">{t('phone')}</label>
-            <div className="phone-input">
-              <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
-                <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
-              </select>
-              <input id="profile-field-6"
+            {fieldErrors.contactEmail && <FieldError>{fieldErrors.contactEmail}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-6">{t('phone')}</FieldLabel>
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-center">
+              <NativeSelect className="w-full" value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+                <NativeSelectOption value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</NativeSelectOption>
+              </NativeSelect>
+              <Input id="profile-field-6"
                 placeholder="7x xxx xxxx"
                 inputMode="numeric"
                 value={getLocalPhone(company.phone)}
@@ -418,61 +430,61 @@ export default function Profile() {
                   setCompany((prev) => ({ ...prev, phone: toFullPhone(e.target.value) }));
                   clearError('phone');
                 }}
-                className={fieldErrors.phone ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.phone)}
               />
             </div>
-            {fieldErrors.phone && <span className="field__error">{fieldErrors.phone}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-7">{t('address')}</label>
-            <input id="profile-field-7"
+            {fieldErrors.phone && <FieldError>{fieldErrors.phone}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-7">{t('address')}</FieldLabel>
+            <Input id="profile-field-7"
               value={company.address}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, address: e.target.value }));
                 clearError('address');
               }}
-              className={fieldErrors.address ? 'input--error' : undefined}
+              aria-invalid={!!(fieldErrors.address)}
             />
-            {fieldErrors.address && <span className="field__error">{fieldErrors.address}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-8">{t('website')}</label>
-            <input id="profile-field-8"
+            {fieldErrors.address && <FieldError>{fieldErrors.address}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-8">{t('website')}</FieldLabel>
+            <Input id="profile-field-8"
               value={company.website}
               onChange={(e) => {
                 setCompany((prev) => ({ ...prev, website: e.target.value }));
                 clearError('website');
               }}
-              className={fieldErrors.website ? 'input--error' : undefined}
+              aria-invalid={!!(fieldErrors.website)}
             />
-            {fieldErrors.website && <span className="field__error">{fieldErrors.website}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-9">{t('Company bio')}</label>
-            <textarea id="profile-field-9"
+            {fieldErrors.website && <FieldError>{fieldErrors.website}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-9">{t('Company bio')}</FieldLabel>
+            <Textarea id="profile-field-9"
               value={company.bio}
               onChange={(e) => setCompany((prev) => ({ ...prev, bio: e.target.value }))}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-10">{t('Company sector')}</label>
-            <select id="profile-field-10"
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-10">{t('Company sector')}</FieldLabel>
+            <NativeSelect className="w-full" id="profile-field-10"
               value={company.sector}
               onChange={(e) => setCompany((prev) => ({ ...prev, sector: e.target.value }))}
             >
-              <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
+              <NativeSelectOption value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</NativeSelectOption>
               {company.sector && !companySectors.includes(company.sector) && (
-                <option value={company.sector}>{company.sector}</option>
+                <NativeSelectOption value={company.sector}>{company.sector}</NativeSelectOption>
               )}
               {companySectors.map((sector) => (
-                <option key={sector} value={sector}>{sector}</option>
+                <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
               ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="profile-field-11">{t('Legal documents')}</label>
-            <div className="document-input document-input--actions">
-              <input id="profile-field-11"
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-field-11">{t('Legal documents')}</FieldLabel>
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+              <Input id="profile-field-11"
                 value={
                   companyLegalDocFiles.length > 0
                     ? t('{count} new file(s) selected', { count: companyLegalDocFiles.length })
@@ -483,8 +495,7 @@ export default function Profile() {
                 disabled
               />
               {(company.legalDocs.length > 0 || companyLegalDocFiles.length > 0) && (
-                <button
-                  className="button button--ghost"
+                <Button variant="outline"
                   type="button"
                   onClick={() => {
                     setCompany((prev) => ({ ...prev, legalDocs: [] }));
@@ -493,10 +504,10 @@ export default function Profile() {
                   }}
                 >
                   {t('Remove')}
-                </button>
+                </Button>
               )}
             </div>
-            <input
+            <Input
               key={legalDocsInputKey}
               type="file"
               multiple
@@ -505,25 +516,25 @@ export default function Profile() {
                 setCompanyLegalDocFiles(files);
               }}
             />
-          </div>
+          </Field>
         </>
       );
     }
 
     return (
       <>
-        <div className="field">
-          <label htmlFor="profile-field-12">{t('Profile picture')}</label>
-          <div className="profile-picture-editor">
-            <div className="profile-picture-editor__preview">
+        <Field>
+          <FieldLabel htmlFor="profile-field-12">{t('Profile picture')}</FieldLabel>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="grid size-22 place-items-center overflow-hidden rounded-full border bg-muted text-2xl font-bold [&>img]:size-full [&>img]:object-cover">
               {individual.profilePicture ? (
                 <img src={individual.profilePicture} alt={t('Profile')} />
               ) : (
                 <span>{(individual.fullName || user?.username || 'P').slice(0, 1).toUpperCase()}</span>
               )}
             </div>
-            <div className="profile-picture-editor__controls">
-              <input id="profile-field-12"
+            <div className="grid gap-3">
+              <Input id="profile-field-12"
                 type="file"
                 accept="image/*"
                 onChange={(e) => {
@@ -537,84 +548,83 @@ export default function Profile() {
                 }}
               />
               {individual.profilePicture && (
-                <button
-                  className="button button--ghost"
+                <Button variant="outline"
                   type="button"
                   onClick={() => {
                     setIndividual((prev) => ({ ...prev, profilePicture: '' }));
                   }}
                 >
                   {t('Remove')}
-                </button>
+                </Button>
               )}
             </div>
           </div>
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-13">{t('fullName')}</label>
-          <input id="profile-field-13"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-13">{t('fullName')}</FieldLabel>
+          <Input id="profile-field-13"
             value={individual.fullName}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, fullName: e.target.value }));
               clearError('fullName');
             }}
-            className={fieldErrors.fullName ? 'input--error' : undefined}
+            aria-invalid={!!(fieldErrors.fullName)}
           />
-          {fieldErrors.fullName && <span className="field__error">{fieldErrors.fullName}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-14">{t('First name')}</label>
-          <input id="profile-field-14"
+          {fieldErrors.fullName && <FieldError>{fieldErrors.fullName}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-14">{t('First name')}</FieldLabel>
+          <Input id="profile-field-14"
             value={individual.firstName}
             onChange={(e) => setIndividual((prev) => ({ ...prev, firstName: e.target.value }))}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-15">{t('Last name')}</label>
-          <input id="profile-field-15"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-15">{t('Last name')}</FieldLabel>
+          <Input id="profile-field-15"
             value={individual.lastName}
             onChange={(e) => setIndividual((prev) => ({ ...prev, lastName: e.target.value }))}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-16">{t('Date of birth')}</label>
-          <input id="profile-field-16"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-16">{t('Date of birth')}</FieldLabel>
+          <Input id="profile-field-16"
             type="date"
             value={individual.dob}
             onChange={(e) => setIndividual((prev) => ({ ...prev, dob: e.target.value }))}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-17">{t('Gender')}</label>
-          <select id="profile-field-17"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-17">{t('Gender')}</FieldLabel>
+          <NativeSelect className="w-full" id="profile-field-17"
             value={individual.gender}
             onChange={(e) => setIndividual((prev) => ({ ...prev, gender: e.target.value }))}
           >
-            <option value="">{t('Select')}</option>
-            <option value="Male">{t('Male')}</option>
-            <option value="Female">{t('Female')}</option>
-            <option value="Other">{t('Other')}</option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-18">{t('Email')}</label>
-          <input id="profile-field-18"
+            <NativeSelectOption value="">{t('Select')}</NativeSelectOption>
+            <NativeSelectOption value="Male">{t('Male')}</NativeSelectOption>
+            <NativeSelectOption value="Female">{t('Female')}</NativeSelectOption>
+            <NativeSelectOption value="Other">{t('Other')}</NativeSelectOption>
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-18">{t('Email')}</FieldLabel>
+          <Input id="profile-field-18"
             value={individual.email}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, email: e.target.value }));
               clearError('email');
             }}
-            className={fieldErrors.email ? 'input--error' : undefined}
+            aria-invalid={!!(fieldErrors.email)}
           />
-          {fieldErrors.email && <span className="field__error">{fieldErrors.email}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-19">{t('phone')}</label>
-          <div className="phone-input">
-            <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
-              <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
-            </select>
-            <input id="profile-field-19"
+          {fieldErrors.email && <FieldError>{fieldErrors.email}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-19">{t('phone')}</FieldLabel>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-center">
+            <NativeSelect className="w-full" value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+              <NativeSelectOption value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</NativeSelectOption>
+            </NativeSelect>
+            <Input id="profile-field-19"
               placeholder="7x xxx xxxx"
               inputMode="numeric"
               value={getLocalPhone(individual.phone)}
@@ -622,33 +632,31 @@ export default function Profile() {
                 setIndividual((prev) => ({ ...prev, phone: toFullPhone(e.target.value) }));
                 clearError('phone');
               }}
-              className={fieldErrors.phone ? 'input--error' : undefined}
+              aria-invalid={!!(fieldErrors.phone)}
             />
           </div>
-          {fieldErrors.phone && <span className="field__error">{fieldErrors.phone}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-20">{t('Address')}</label>
-          <input id="profile-field-20"
+          {fieldErrors.phone && <FieldError>{fieldErrors.phone}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-20">{t('Address')}</FieldLabel>
+          <Input id="profile-field-20"
             value={individual.address}
             onChange={(e) => setIndividual((prev) => ({ ...prev, address: e.target.value }))}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-21">{t('NIC front')}</label>
-          <div className="document-input document-input--actions">
-            <input id="profile-field-21" value={individualNicFrontFile?.name ?? (individual.nicFront ? t('Uploaded') : t('Not uploaded'))} disabled />
-            <button
-              className="button button--ghost"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-21">{t('NIC front')}</FieldLabel>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+            <Input id="profile-field-21" value={individualNicFrontFile?.name ?? (individual.nicFront ? t('Uploaded') : t('Not uploaded'))} disabled />
+            <Button variant="outline"
               type="button"
               disabled={!individual.nicFront && !individualNicFrontFile}
               onClick={() => previewNicImage(t('NIC front'), individualNicFrontFile, individual.nicFront)}
             >
               {t('Preview')}
-            </button>
+            </Button>
             {(individual.nicFront || individualNicFrontFile) && (
-              <button
-                className="button button--ghost"
+              <Button variant="outline"
                 type="button"
                 onClick={() => {
                   setIndividual((prev) => ({ ...prev, nicFront: '' }));
@@ -657,10 +665,10 @@ export default function Profile() {
                 }}
               >
                 {t('Remove')}
-              </button>
+              </Button>
             )}
           </div>
-          <input
+          <Input
             key={nicFrontInputKey}
             type="file"
             accept="image/*"
@@ -669,22 +677,20 @@ export default function Profile() {
               setIndividualNicFrontFile(file);
             }}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-22">{t('NIC back')}</label>
-          <div className="document-input document-input--actions">
-            <input id="profile-field-22" value={individualNicBackFile?.name ?? (individual.nicBack ? t('Uploaded') : t('Not uploaded'))} disabled />
-            <button
-              className="button button--ghost"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-22">{t('NIC back')}</FieldLabel>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+            <Input id="profile-field-22" value={individualNicBackFile?.name ?? (individual.nicBack ? t('Uploaded') : t('Not uploaded'))} disabled />
+            <Button variant="outline"
               type="button"
               disabled={!individual.nicBack && !individualNicBackFile}
               onClick={() => previewNicImage(t('NIC back'), individualNicBackFile, individual.nicBack)}
             >
               {t('Preview')}
-            </button>
+            </Button>
             {(individual.nicBack || individualNicBackFile) && (
-              <button
-                className="button button--ghost"
+              <Button variant="outline"
                 type="button"
                 onClick={() => {
                   setIndividual((prev) => ({ ...prev, nicBack: '' }));
@@ -693,10 +699,10 @@ export default function Profile() {
                 }}
               >
                 {t('Remove')}
-              </button>
+              </Button>
             )}
           </div>
-          <input
+          <Input
             key={nicBackInputKey}
             type="file"
             accept="image/*"
@@ -705,82 +711,80 @@ export default function Profile() {
               setIndividualNicBackFile(file);
             }}
           />
-        </div>
-        <div className="field">
-          <label>
-            <input
-              type="checkbox"
-              checked={individual.hasDriversLicense}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setIndividual((prev) => ({
-                  ...prev,
-                  hasDriversLicense: checked,
-                  driversLicenseType: checked ? prev.driversLicenseType : ''
-                }));
-              }}
-            />{' '}
-            {t('Has valid driver’s license')}
-          </label>
-        </div>
+        </Field>
+        <Field orientation="horizontal">
+          <Checkbox
+            id="profileHasDriversLicense"
+            checked={individual.hasDriversLicense}
+            onCheckedChange={(value) => {
+              const checked = value === true;
+              setIndividual((prev) => ({
+                ...prev,
+                hasDriversLicense: checked,
+                driversLicenseType: checked ? prev.driversLicenseType : ''
+              }));
+            }}
+          />
+          <FieldLabel htmlFor="profileHasDriversLicense" className="font-normal">{t('Has valid driver’s license')}</FieldLabel>
+        </Field>
         {individual.hasDriversLicense && (
-          <div className="field">
-            <label htmlFor="profile-field-23">{t('License type')}</label>
-            <select id="profile-field-23"
+          <Field>
+            <FieldLabel htmlFor="profile-field-23">{t('License type')}</FieldLabel>
+            <NativeSelect className="w-full" id="profile-field-23"
               value={individual.driversLicenseType}
               onChange={(e) => setIndividual((prev) => ({ ...prev, driversLicenseType: e.target.value }))}
             >
-              <option value="">{t('Select')}</option>
-              <option value="LIGHT">{t('Light vehicle')}</option>
-              <option value="HEAVY">{t('Heavy vehicle')}</option>
-            </select>
-          </div>
+              <NativeSelectOption value="">{t('Select')}</NativeSelectOption>
+              <NativeSelectOption value="LIGHT">{t('Light vehicle')}</NativeSelectOption>
+              <NativeSelectOption value="HEAVY">{t('Heavy vehicle')}</NativeSelectOption>
+            </NativeSelect>
+          </Field>
         )}
-        <div className="field">
-          <label htmlFor="profile-field-24">{t('location')}</label>
-          <input id="profile-field-24"
+        <Field>
+          <FieldLabel htmlFor="profile-field-24">{t('location')}</FieldLabel>
+          <Input id="profile-field-24"
             value={individual.location}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, location: e.target.value }));
               clearError('location');
             }}
-            className={fieldErrors.location ? 'input--error' : undefined}
+            aria-invalid={!!(fieldErrors.location)}
           />
-          {fieldErrors.location && <span className="field__error">{fieldErrors.location}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-25">{t('Profession')}</label>
-          <input id="profile-field-25"
+          {fieldErrors.location && <FieldError>{fieldErrors.location}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-25">{t('Profession')}</FieldLabel>
+          <Input id="profile-field-25"
             value={individual.profession}
             onChange={(e) => setIndividual((prev) => ({ ...prev, profession: e.target.value }))}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-26">{t('Preferred categories')}</label>
-          <input id="profile-field-26"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-26">{t('Preferred categories')}</FieldLabel>
+          <Input id="profile-field-26"
             value={individual.preferredCategories}
             onChange={(e) => setIndividual((prev) => ({ ...prev, preferredCategories: e.target.value }))}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-27">{t('Preferred sectors')}</label>
-          <select id="profile-field-27"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-27">{t('Preferred sectors')}</FieldLabel>
+          <NativeSelect className="w-full" id="profile-field-27"
             value={individual.preferredSectors}
             onChange={(e) => setIndividual((prev) => ({ ...prev, preferredSectors: e.target.value }))}
           >
-            <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
+            <NativeSelectOption value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</NativeSelectOption>
             {individual.preferredSectors && !companySectors.includes(individual.preferredSectors) && (
-              <option value={individual.preferredSectors}>{individual.preferredSectors}</option>
+              <NativeSelectOption value={individual.preferredSectors}>{individual.preferredSectors}</NativeSelectOption>
             )}
             {companySectors.map((sector) => (
-              <option key={sector} value={sector}>{sector}</option>
+              <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
             ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-28">{t('Skills')}</label>
-          <div className="skill-input">
-            <input id="profile-field-28"
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-28">{t('Skills')}</FieldLabel>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <Input id="profile-field-28"
               placeholder={t('Add a skill and press Enter')}
               value={skillDraft}
               onChange={(e) => setSkillDraft(e.target.value)}
@@ -792,20 +796,22 @@ export default function Profile() {
                 addSkill();
               }}
             />
-            <button
-              className="button button--ghost"
+            <Button variant="outline"
               type="button"
               onClick={addSkill}
             >
               {t('Add')}
-            </button>
+            </Button>
           </div>
           {individual.skills.length > 0 && (
-            <div className="skill-list">
+            <div className="flex flex-wrap gap-2">
               {individual.skills.map((skill) => (
-                <span key={skill} className="skill-chip">
+                <span key={skill} className="inline-flex items-center gap-1 rounded-full border bg-muted/50 py-0.5 pr-1 pl-2.5 text-sm">
                   {skill}
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="rounded-full"
                     type="button"
                     aria-label={`Remove ${skill}`}
                     onClick={() => {
@@ -816,24 +822,24 @@ export default function Profile() {
                     }}
                   >
                     ×
-                  </button>
+                  </Button>
                 </span>
               ))}
             </div>
           )}
-        </div>
-        <div className="field">
-          <label htmlFor="profile-field-29">{t('bio')}</label>
-          <textarea id="profile-field-29"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="profile-field-29">{t('bio')}</FieldLabel>
+          <Textarea id="profile-field-29"
             value={individual.bio}
             onChange={(e) => {
               setIndividual((prev) => ({ ...prev, bio: e.target.value }));
               clearError('bio');
             }}
-            className={fieldErrors.bio ? 'input--error' : undefined}
+            aria-invalid={!!(fieldErrors.bio)}
           />
-          {fieldErrors.bio && <span className="field__error">{fieldErrors.bio}</span>}
-        </div>
+          {fieldErrors.bio && <FieldError>{fieldErrors.bio}</FieldError>}
+        </Field>
       </>
     );
   }, [
@@ -1016,44 +1022,44 @@ export default function Profile() {
   }
 
   return (
-    <div className="container profile-page">
-      {loading && <div className="notice">{t('Loading...')}</div>}
-      {notice && <div className="notice">{notice}</div>}
-      {error && <div className="notice notice--error">{t(error)}</div>}
+    <PageContainer className="max-w-5xl">
+      {loading && <Notice>{t('Loading...')}</Notice>}
+      {notice && <Notice>{notice}</Notice>}
+      {error && <Notice error>{t(error)}</Notice>}
       {!loading && !isEditing && (
-        <section className="profile-card">
-          <div className="profile-card__hero">
-            <div className="profile-card__avatar" aria-hidden="true">
+        <section className="overflow-hidden rounded-2xl border bg-white/90 shadow-sm">
+          <div className="grid items-center gap-5 bg-gradient-to-br from-sky-100 via-slate-50 to-amber-100 p-6 sm:grid-cols-[auto_1fr_auto] sm:p-8">
+            <div className="grid size-24 place-items-center overflow-hidden rounded-full bg-primary text-3xl font-bold text-primary-foreground [&>img]:size-full [&>img]:object-cover" aria-hidden="true">
               {profileHeader.image ? (
                 <img src={profileHeader.image} alt="" />
               ) : (
                 profileHeader.name.slice(0, 1).toUpperCase()
               )}
             </div>
-            <div className="profile-card__heading">
+            <div className="flex min-w-0 flex-col gap-1 [&>h2]:text-3xl [&>h2]:font-bold [&>p]:font-semibold [&>p]:text-slate-700">
               <h2>{profileHeader.name}</h2>
               <p>{profileHeader.subtitle}</p>
               {profileHeader.meta.length > 0 && (
-                <div className="profile-card__meta">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                   {profileHeader.meta.map((item) => (
                     <span key={item}>{item}</span>
                   ))}
                 </div>
               )}
             </div>
-            <button className="button" type="button" onClick={handleEditStart}>
+            <Button type="button" onClick={handleEditStart}>
               {t('Edit profile')}
-            </button>
+            </Button>
           </div>
-          <div className="profile-sections">
+          <div className="grid gap-4 p-4 sm:p-6">
             {profileSections.map((section) => (
-              <section key={section.title} className="profile-section">
+              <section key={section.title} className="flex flex-col gap-4 rounded-xl border bg-white p-5 [&>h3]:text-lg [&>h3]:font-semibold">
                 <h3>{section.title}</h3>
-                <div className="profile-details">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
                   {section.items.map(([label, value]) => (
-                    <div key={label} className="profile-detail">
-                      <span className="profile-detail__label">{t(label)}</span>
-                      <span className="profile-detail__value">{value || t('Not provided')}</span>
+                    <div key={label} className="flex flex-col gap-1">
+                      <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t(label)}</span>
+                      <span className="break-words">{value || t('Not provided')}</span>
                     </div>
                   ))}
                 </div>
@@ -1064,36 +1070,44 @@ export default function Profile() {
         </section>
       )}
       {!loading && isEditing && (
-        <form className="form" onSubmit={handleSubmit}>
-          <div className="profile-form__header">
-            <h2>{t('Edit profile')}</h2>
-            <div className="profile-form__actions">
-              <button className="button button--ghost" type="button" onClick={() => { handleCancelEdit().catch(() => undefined); }}>
+        <form className="flex flex-col gap-5 rounded-xl border bg-card p-5 shadow-xs sm:p-8" onSubmit={handleSubmit}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-bold tracking-tight">{t('Edit profile')}</h2>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" type="button" onClick={() => { handleCancelEdit().catch(() => undefined); }}>
                 {t('Cancel')}
-              </button>
-              <button className="button" type="submit">{t('save')}</button>
+              </Button>
+              <Button type="submit">{t('save')}</Button>
             </div>
           </div>
           {form}
         </form>
       )}
-      {nicPreview && (
-        <div className="image-preview" role="dialog" aria-modal="true" aria-label={nicPreview.title}>
-          <div className="image-preview__panel">
-            <div className="image-preview__header">
-              <h3>{nicPreview.title}</h3>
-              <button
-                className="button button--ghost"
-                type="button"
-                onClick={() => setNicPreview(null)}
-              >
-                {t('Close')}
-              </button>
-            </div>
-            <img src={nicPreview.src} alt={nicPreview.title} />
-          </div>
-        </div>
-      )}
-    </div>
+      <Dialog open={!!nicPreview} onOpenChange={(open) => { if (!open) setNicPreview(null); }}>
+        <DialogContent
+          className="sm:max-w-3xl"
+          showCloseButton={false}
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            previewOpenerRef.current?.focus();
+          }}
+        >
+          <DialogHeader className="flex-row items-center justify-between gap-4">
+            <DialogTitle>{nicPreview?.title}</DialogTitle>
+            <DialogClose asChild>
+              <Button variant="outline" type="button">{t('Close')}</Button>
+            </DialogClose>
+          </DialogHeader>
+          {nicPreview && (
+            <img
+              src={nicPreview.src}
+              alt={nicPreview.title}
+              className="max-h-[68vh] w-full rounded-lg bg-muted object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </PageContainer>
   );
 }

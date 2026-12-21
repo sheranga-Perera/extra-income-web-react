@@ -4,6 +4,16 @@ import { fetchCompanySectors } from '../api/metadata';
 import PasswordInput from '../components/PasswordInput';
 import { useAuth, IdentifierType, Role } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import Notice from '../components/Notice';
 
 type RegisterRole = 'INDIVIDUAL' | 'COMPANY';
 
@@ -315,53 +325,52 @@ export default function Register() {
   }
 
   return (
-    <div className="container">
-      <form className="form" onSubmit={handleSubmit}>
-        <h2>{t('register')}</h2>
-        {error && <div className="notice notice--error">{t(error)}</div>}
+    <main className="mx-auto w-full max-w-3xl px-4 py-8">
+      <form className="flex flex-col gap-5 rounded-xl border bg-card p-5 shadow-xs sm:p-8" onSubmit={handleSubmit} noValidate>
+        <h2 className="text-2xl font-bold tracking-tight">{t('register')}</h2>
+        {error && <Notice error>{t(error)}</Notice>}
 
-        <div className="stepper">
+        <ol className="flex flex-wrap gap-2">
           {steps.map((label, index) => (
-            <span
-              key={label}
-              className={`stepper__step ${index === step ? 'stepper__step--active' : ''}`}
-            >
-              {index + 1}. {label}
-            </span>
+            <li key={label} aria-current={index === step ? 'step' : undefined}>
+              <Badge variant={index === step ? 'default' : 'outline'} className="h-7 px-3">
+                {index + 1}. {label}
+              </Badge>
+            </li>
           ))}
-        </div>
+        </ol>
 
         {step === 0 && role === 'INDIVIDUAL' && (
           <>
-            <div className="field">
-              <label htmlFor="firstName">{t('First name')}</label>
-              <input
+            <Field>
+              <FieldLabel htmlFor="firstName">{t('First name')}</FieldLabel>
+              <Input
                 id="firstName"
                 value={individual.firstName}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, firstName: e.target.value }));
                   clearError('firstName');
                 }}
-                className={fieldErrors.firstName ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.firstName)}
               />
-              {fieldErrors.firstName && <span className="field__error">{fieldErrors.firstName}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="lastName">{t('Last name')}</label>
-              <input
+              {fieldErrors.firstName && <FieldError>{fieldErrors.firstName}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="lastName">{t('Last name')}</FieldLabel>
+              <Input
                 id="lastName"
                 value={individual.lastName}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, lastName: e.target.value }));
                   clearError('lastName');
                 }}
-                className={fieldErrors.lastName ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.lastName)}
               />
-              {fieldErrors.lastName && <span className="field__error">{fieldErrors.lastName}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="dob">{t('Date of birth')}</label>
-              <input
+              {fieldErrors.lastName && <FieldError>{fieldErrors.lastName}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="dob">{t('Date of birth')}</FieldLabel>
+              <Input
                 id="dob"
                 type="date"
                 value={individual.dob}
@@ -369,75 +378,50 @@ export default function Register() {
                   setIndividual((prev) => ({ ...prev, dob: e.target.value }));
                   clearError('dob');
                 }}
-                className={fieldErrors.dob ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.dob)}
               />
-              {fieldErrors.dob && <span className="field__error">{fieldErrors.dob}</span>}
-            </div>
-            <div className="field">
-              <label id="genderLabel">{t('Gender')}</label>
-              <div className="field__options" role="radiogroup" aria-labelledby="genderLabel">
-                <label>
-                  <input
-                    type="radio"
-                    name="gender"
-                    value="Male"
-                    checked={individual.gender === 'Male'}
-                    onChange={(e) => {
-                      setIndividual((prev) => ({ ...prev, gender: e.target.value }));
-                      clearError('gender');
-                    }}
-                  />{' '}
-                  {t('Male')}
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="gender"
-                    value="Female"
-                    checked={individual.gender === 'Female'}
-                    onChange={(e) => {
-                      setIndividual((prev) => ({ ...prev, gender: e.target.value }));
-                      clearError('gender');
-                    }}
-                  />{' '}
-                  {t('Female')}
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="gender"
-                    value="Other"
-                    checked={individual.gender === 'Other'}
-                    onChange={(e) => {
-                      setIndividual((prev) => ({ ...prev, gender: e.target.value }));
-                      clearError('gender');
-                    }}
-                  />{' '}
-                  {t('Other')}
-                </label>
-              </div>
-              {fieldErrors.gender && <span className="field__error">{fieldErrors.gender}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="email">{t('Email')}</label>
-              <input
+              {fieldErrors.dob && <FieldError>{fieldErrors.dob}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel id="genderLabel">{t('Gender')}</FieldLabel>
+              <RadioGroup
+                className="flex flex-wrap gap-x-5 gap-y-2 py-1"
+                aria-labelledby="genderLabel"
+                value={individual.gender}
+                onValueChange={(value) => {
+                  setIndividual((prev) => ({ ...prev, gender: value }));
+                  clearError('gender');
+                }}
+              >
+                {(['Male', 'Female', 'Other'] as const).map((option) => (
+                  <div key={option} className="flex items-center gap-2">
+                    <RadioGroupItem id={`gender-${option}`} value={option} />
+                    <Label htmlFor={`gender-${option}`} className="font-normal">{t(option)}</Label>
+                  </div>
+                ))}
+              </RadioGroup>
+              {fieldErrors.gender && <FieldError>{fieldErrors.gender}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="email">{t('Email')}</FieldLabel>
+              <Input
                 id="email"
                 value={individual.email}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, email: e.target.value }));
                   clearError('email');
                 }}
-                className={fieldErrors.email ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.email)}
               />
-              {fieldErrors.email && <span className="field__error">{fieldErrors.email}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="phone">{t('Phone')}</label>
-              <div className="phone-input">
-                <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
-                  <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
-                </select>
-                <input
+              {fieldErrors.email && <FieldError>{fieldErrors.email}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="phone">{t('Phone')}</FieldLabel>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-center">
+                <NativeSelect className="w-full" value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+                  <NativeSelectOption value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</NativeSelectOption>
+                </NativeSelect>
+                <Input
                   id="phone"
                   placeholder="7x xxx xxxx"
                   inputMode="numeric"
@@ -446,71 +430,69 @@ export default function Register() {
                     setIndividual((prev) => ({ ...prev, phone: toFullPhone(e.target.value) }));
                     clearError('phone');
                   }}
-                  className={fieldErrors.phone ? 'input--error' : undefined}
+                  aria-invalid={!!(fieldErrors.phone)}
                 />
               </div>
-              {fieldErrors.phone && <span className="field__error">{fieldErrors.phone}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="address">{t('Address')}</label>
-              <input
+              {fieldErrors.phone && <FieldError>{fieldErrors.phone}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="address">{t('Address')}</FieldLabel>
+              <Input
                 id="address"
                 value={individual.address}
                 onChange={(e) => setIndividual((prev) => ({ ...prev, address: e.target.value }))}
               />
-            </div>
-            <div className="field">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={individual.hasDriversLicense}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setIndividual((prev) => ({
-                      ...prev,
-                      hasDriversLicense: checked,
-                      driversLicenseType: checked ? prev.driversLicenseType : ''
-                    }));
-                    clearError('driversLicenseType');
-                  }}
-                />{' '}
-                {t('Has valid driver’s license')}
-              </label>
-            </div>
+            </Field>
+            <Field orientation="horizontal">
+              <Checkbox
+                id="hasDriversLicense"
+                checked={individual.hasDriversLicense}
+                onCheckedChange={(value) => {
+                  const checked = value === true;
+                  setIndividual((prev) => ({
+                    ...prev,
+                    hasDriversLicense: checked,
+                    driversLicenseType: checked ? prev.driversLicenseType : ''
+                  }));
+                  clearError('driversLicenseType');
+                }}
+              />
+              <FieldLabel htmlFor="hasDriversLicense" className="font-normal">{t('Has valid driver’s license')}</FieldLabel>
+            </Field>
             {individual.hasDriversLicense && (
-              <div className="field">
-                <label htmlFor="licenseType">{t('License type')}</label>
-                <select
+              <Field>
+                <FieldLabel htmlFor="licenseType">{t('License type')}</FieldLabel>
+                <NativeSelect className="w-full"
                   id="licenseType"
                   value={individual.driversLicenseType}
                   onChange={(e) => {
                     setIndividual((prev) => ({ ...prev, driversLicenseType: e.target.value }));
                     clearError('driversLicenseType');
                   }}
-                  className={fieldErrors.driversLicenseType ? 'input--error' : undefined}
+                  aria-invalid={!!(fieldErrors.driversLicenseType)}
                 >
-                  <option value="">{t('Select')}</option>
-                  <option value="LIGHT">{t('Light vehicle')}</option>
-                  <option value="HEAVY">{t('Heavy vehicle')}</option>
-                </select>
+                  <NativeSelectOption value="">{t('Select')}</NativeSelectOption>
+                  <NativeSelectOption value="LIGHT">{t('Light vehicle')}</NativeSelectOption>
+                  <NativeSelectOption value="HEAVY">{t('Heavy vehicle')}</NativeSelectOption>
+                </NativeSelect>
                 {fieldErrors.driversLicenseType && (
-                  <span className="field__error">{fieldErrors.driversLicenseType}</span>
+                  <FieldError>{fieldErrors.driversLicenseType}</FieldError>
                 )}
-              </div>
+              </Field>
             )}
-            <div className="field">
-              <label htmlFor="identifier">{t('identifier')}</label>
-              <select
+            <Field>
+              <FieldLabel htmlFor="identifier">{t('identifier')}</FieldLabel>
+              <NativeSelect className="w-full"
                 id="identifier"
                 value={account.identifierType}
                 onChange={(e) => setAccount((prev) => ({ ...prev, identifierType: e.target.value as IdentifierType }))}
               >
-                <option value="EMAIL">{t('Email')}</option>
-                <option value="PHONE">{t('Phone')}</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="password">{t('password')}</label>
+                <NativeSelectOption value="EMAIL">{t('Email')}</NativeSelectOption>
+                <NativeSelectOption value="PHONE">{t('Phone')}</NativeSelectOption>
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="password">{t('password')}</FieldLabel>
               <PasswordInput
                 id="password"
                 value={account.password}
@@ -518,12 +500,12 @@ export default function Register() {
                   setAccount((prev) => ({ ...prev, password: e.target.value }));
                   clearError('password');
                 }}
-                className={fieldErrors.password ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.password)}
               />
-              {fieldErrors.password && <span className="field__error">{fieldErrors.password}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="confirmPassword">{t('Confirm password')}</label>
+              {fieldErrors.password && <FieldError>{fieldErrors.password}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="confirmPassword">{t('Confirm password')}</FieldLabel>
               <PasswordInput
                 id="confirmPassword"
                 value={account.confirmPassword}
@@ -531,76 +513,76 @@ export default function Register() {
                   setAccount((prev) => ({ ...prev, confirmPassword: e.target.value }));
                   clearError('confirmPassword');
                 }}
-                className={fieldErrors.confirmPassword ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.confirmPassword)}
               />
               {fieldErrors.confirmPassword && (
-                <span className="field__error">{fieldErrors.confirmPassword}</span>
+                <FieldError>{fieldErrors.confirmPassword}</FieldError>
               )}
-            </div>
+            </Field>
           </>
         )}
 
         {step === 0 && role === 'COMPANY' && (
           <>
-            <div className="field">
-              <label htmlFor="companyName">{t('Company name')}</label>
-              <input
+            <Field>
+              <FieldLabel htmlFor="companyName">{t('Company name')}</FieldLabel>
+              <Input
                 id="companyName"
                 value={company.companyName}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, companyName: e.target.value }));
                   clearError('companyName');
                 }}
-                className={fieldErrors.companyName ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.companyName)}
               />
-              {fieldErrors.companyName && <span className="field__error">{fieldErrors.companyName}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="companyAddress">{t('Company address')}</label>
-              <input
+              {fieldErrors.companyName && <FieldError>{fieldErrors.companyName}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="companyAddress">{t('Company address')}</FieldLabel>
+              <Input
                 id="companyAddress"
                 value={company.address}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, address: e.target.value }));
                   clearError('address');
                 }}
-                className={fieldErrors.address ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.address)}
               />
-              {fieldErrors.address && <span className="field__error">{fieldErrors.address}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="contactPerson">{t('Contact person')}</label>
-              <input
+              {fieldErrors.address && <FieldError>{fieldErrors.address}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="contactPerson">{t('Contact person')}</FieldLabel>
+              <Input
                 id="contactPerson"
                 value={company.contactPerson}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, contactPerson: e.target.value }));
                   clearError('contactPerson');
                 }}
-                className={fieldErrors.contactPerson ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.contactPerson)}
               />
-              {fieldErrors.contactPerson && <span className="field__error">{fieldErrors.contactPerson}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="contactEmail">{t('Contact email')}</label>
-              <input
+              {fieldErrors.contactPerson && <FieldError>{fieldErrors.contactPerson}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="contactEmail">{t('Contact email')}</FieldLabel>
+              <Input
                 id="contactEmail"
                 value={company.contactEmail}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, contactEmail: e.target.value }));
                   clearError('contactEmail');
                 }}
-                className={fieldErrors.contactEmail ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.contactEmail)}
               />
-              {fieldErrors.contactEmail && <span className="field__error">{fieldErrors.contactEmail}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="contactPhone">{t('Contact phone')}</label>
-              <div className="phone-input">
-                <select value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
-                  <option value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</option>
-                </select>
-                <input
+              {fieldErrors.contactEmail && <FieldError>{fieldErrors.contactEmail}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="contactPhone">{t('Contact phone')}</FieldLabel>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-center">
+                <NativeSelect className="w-full" value={COUNTRY_CODE} aria-label={t('Country code')} onChange={() => undefined}>
+                  <NativeSelectOption value={COUNTRY_CODE}>{t('+94 (Sri Lanka)')}</NativeSelectOption>
+                </NativeSelect>
+                <Input
                   id="contactPhone"
                   placeholder="7x xxx xxxx"
                   inputMode="numeric"
@@ -609,50 +591,50 @@ export default function Register() {
                     setCompany((prev) => ({ ...prev, contactPhone: toFullPhone(e.target.value) }));
                     clearError('contactPhone');
                   }}
-                  className={fieldErrors.contactPhone ? 'input--error' : undefined}
+                  aria-invalid={!!(fieldErrors.contactPhone)}
                 />
               </div>
-              {fieldErrors.contactPhone && <span className="field__error">{fieldErrors.contactPhone}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="companyBio">{t('Company bio')}</label>
-              <textarea
+              {fieldErrors.contactPhone && <FieldError>{fieldErrors.contactPhone}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="companyBio">{t('Company bio')}</FieldLabel>
+              <Textarea
                 id="companyBio"
                 value={company.bio}
                 onChange={(e) => setCompany((prev) => ({ ...prev, bio: e.target.value }))}
               />
-            </div>
-            <div className="field">
-              <label htmlFor="companySector">{t('Company sector')}</label>
-              <select
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="companySector">{t('Company sector')}</FieldLabel>
+              <NativeSelect className="w-full"
                 id="companySector"
                 value={company.sector}
                 onChange={(e) => {
                   setCompany((prev) => ({ ...prev, sector: e.target.value }));
                   clearError('sector');
                 }}
-                className={fieldErrors.sector ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.sector)}
               >
-                <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
+                <NativeSelectOption value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</NativeSelectOption>
                 {companySectors.map((sector) => (
-                  <option key={sector} value={sector}>{sector}</option>
+                  <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
                 ))}
-              </select>
-              {fieldErrors.sector && <span className="field__error">{fieldErrors.sector}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="identifier">{t('identifier')}</label>
-              <select
+              </NativeSelect>
+              {fieldErrors.sector && <FieldError>{fieldErrors.sector}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="identifier">{t('identifier')}</FieldLabel>
+              <NativeSelect className="w-full"
                 id="identifier"
                 value={account.identifierType}
                 onChange={(e) => setAccount((prev) => ({ ...prev, identifierType: e.target.value as IdentifierType }))}
               >
-                <option value="EMAIL">{t('Email')}</option>
-                <option value="PHONE">{t('Phone')}</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="password">{t('password')}</label>
+                <NativeSelectOption value="EMAIL">{t('Email')}</NativeSelectOption>
+                <NativeSelectOption value="PHONE">{t('Phone')}</NativeSelectOption>
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="password">{t('password')}</FieldLabel>
               <PasswordInput
                 id="password"
                 value={account.password}
@@ -660,12 +642,12 @@ export default function Register() {
                   setAccount((prev) => ({ ...prev, password: e.target.value }));
                   clearError('password');
                 }}
-                className={fieldErrors.password ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.password)}
               />
-              {fieldErrors.password && <span className="field__error">{fieldErrors.password}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="confirmPassword">{t('Confirm password')}</label>
+              {fieldErrors.password && <FieldError>{fieldErrors.password}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="confirmPassword">{t('Confirm password')}</FieldLabel>
               <PasswordInput
                 id="confirmPassword"
                 value={account.confirmPassword}
@@ -673,60 +655,60 @@ export default function Register() {
                   setAccount((prev) => ({ ...prev, confirmPassword: e.target.value }));
                   clearError('confirmPassword');
                 }}
-                className={fieldErrors.confirmPassword ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.confirmPassword)}
               />
               {fieldErrors.confirmPassword && (
-                <span className="field__error">{fieldErrors.confirmPassword}</span>
+                <FieldError>{fieldErrors.confirmPassword}</FieldError>
               )}
-            </div>
+            </Field>
           </>
         )}
 
         {step === 1 && role === 'INDIVIDUAL' && (
           <>
-            <div className="field">
-              <label htmlFor="profession">{t('Profession')}</label>
-              <input
+            <Field>
+              <FieldLabel htmlFor="profession">{t('Profession')}</FieldLabel>
+              <Input
                 id="profession"
                 value={individual.profession}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, profession: e.target.value }));
                   clearError('profession');
                 }}
-                className={fieldErrors.profession ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.profession)}
               />
-              {fieldErrors.profession && <span className="field__error">{fieldErrors.profession}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="preferredCategories">{t('Preferred categories')}</label>
-              <input
+              {fieldErrors.profession && <FieldError>{fieldErrors.profession}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="preferredCategories">{t('Preferred categories')}</FieldLabel>
+              <Input
                 id="preferredCategories"
                 value={individual.preferredCategories}
                 onChange={(e) => {
                   setIndividual((prev) => ({ ...prev, preferredCategories: e.target.value }));
                   clearError('preferredCategories');
                 }}
-                className={fieldErrors.preferredCategories ? 'input--error' : undefined}
+                aria-invalid={!!(fieldErrors.preferredCategories)}
               />
-              {fieldErrors.preferredCategories && <span className="field__error">{fieldErrors.preferredCategories}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="preferredSectors">{t('Preferred sectors')}</label>
-              <select
+              {fieldErrors.preferredCategories && <FieldError>{fieldErrors.preferredCategories}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="preferredSectors">{t('Preferred sectors')}</FieldLabel>
+              <NativeSelect className="w-full"
                 id="preferredSectors"
                 value={individual.preferredSectors}
                 onChange={(e) => setIndividual((prev) => ({ ...prev, preferredSectors: e.target.value }))}
               >
-                <option value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</option>
+                <NativeSelectOption value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</NativeSelectOption>
                 {companySectors.map((sector) => (
-                  <option key={sector} value={sector}>{sector}</option>
+                  <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
                 ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="skills">{t('Skills')}</label>
-              <div className="skill-input">
-                <input
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="skills">{t('Skills')}</FieldLabel>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <Input
                   id="skills"
                   placeholder={t('Add a skill and press Enter')}
                   value={skillDraft}
@@ -749,10 +731,9 @@ export default function Register() {
                     setSkillDraft('');
                     clearError('skills');
                   }}
-                  className={fieldErrors.skills ? 'input--error' : undefined}
+                  aria-invalid={!!(fieldErrors.skills)}
                 />
-                <button
-                  className="button button--ghost"
+                <Button variant="outline"
                   type="button"
                   onClick={() => {
                     const cleaned = skillDraft.trim();
@@ -770,14 +751,17 @@ export default function Register() {
                   }}
                 >
                   {t('Add')}
-                </button>
+                </Button>
               </div>
               {individual.skills.length > 0 && (
-                <div className="skill-list">
+                <div className="flex flex-wrap gap-2">
                   {individual.skills.map((skill) => (
-                    <span key={skill} className="skill-chip">
+                    <span key={skill} className="inline-flex items-center gap-1 rounded-full border bg-muted/50 py-0.5 pr-1 pl-2.5 text-sm">
                       {skill}
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="rounded-full"
                         type="button"
                         aria-label={`Remove ${skill}`}
                         onClick={() => {
@@ -788,115 +772,115 @@ export default function Register() {
                         }}
                       >
                         ×
-                      </button>
+                      </Button>
                     </span>
                   ))}
                 </div>
               )}
-              {fieldErrors.skills && <span className="field__error">{fieldErrors.skills}</span>}
-            </div>
+              {fieldErrors.skills && <FieldError>{fieldErrors.skills}</FieldError>}
+            </Field>
           </>
         )}
 
         {step === steps.length - 1 && (
-          <div className="review-panel">
-            <div className="review-panel__header">
+          <div className="flex flex-col gap-5 rounded-xl border bg-white p-5">
+            <div className="flex flex-col gap-1 border-b pb-3 [&>p]:text-xs [&>p]:font-semibold [&>p]:tracking-wider [&>p]:text-muted-foreground [&>p]:uppercase [&>h3]:text-lg [&>h3]:font-semibold">
               <p>{t('Review')}</p>
               <h3>{t('Confirm your details')}</h3>
             </div>
             {role === 'INDIVIDUAL' ? (
-              <div className="review-grid">
-                <div className="review-row">
-                  <span className="review-label">{t('First name')}</span>
+              <div className="overflow-hidden rounded-lg border">
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('First name')}</span>
                   <span>{individual.firstName}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Last name')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Last name')}</span>
                   <span>{individual.lastName}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Date of birth')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Date of birth')}</span>
                   <span>{individual.dob}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Gender')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Gender')}</span>
                   <span>{individual.gender}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Email')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Email')}</span>
                   <span>{individual.email}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Phone')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Phone')}</span>
                   <span>{individual.phone}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Address')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Address')}</span>
                   <span>{individual.address || '—'}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Driver’s license')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Driver’s license')}</span>
                   <span>{individual.hasDriversLicense ? t('Yes') : t('No')}</span>
                 </div>
                 {individual.hasDriversLicense && (
-                  <div className="review-row">
-                    <span className="review-label">{t('License type')}</span>
+                  <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                    <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('License type')}</span>
                     <span>{individual.driversLicenseType || '—'}</span>
                   </div>
                 )}
-                <div className="review-row">
-                  <span className="review-label">{t('Profession')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Profession')}</span>
                   <span>{individual.profession}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Preferred categories')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Preferred categories')}</span>
                   <span>{individual.preferredCategories}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Preferred sectors')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Preferred sectors')}</span>
                   <span>{individual.preferredSectors || '—'}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Skills')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Skills')}</span>
                   <span>{individual.skills.length > 0 ? individual.skills.join(', ') : '—'}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Identifier')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Identifier')}</span>
                   <span>{account.identifierType}</span>
                 </div>
               </div>
             ) : (
-              <div className="review-grid">
-                <div className="review-row">
-                  <span className="review-label">{t('Company name')}</span>
+              <div className="overflow-hidden rounded-lg border">
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Company name')}</span>
                   <span>{company.companyName}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Address')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Address')}</span>
                   <span>{company.address}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Contact person')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Contact person')}</span>
                   <span>{company.contactPerson}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Contact email')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Contact email')}</span>
                   <span>{company.contactEmail}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Contact phone')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Contact phone')}</span>
                   <span>{company.contactPhone}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Company bio')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Company bio')}</span>
                   <span>{company.bio || '—'}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Sector')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Sector')}</span>
                   <span>{company.sector}</span>
                 </div>
-                <div className="review-row">
-                  <span className="review-label">{t('Identifier')}</span>
+                <div className="grid gap-1 border-b bg-white px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(150px,0.35fr)_minmax(0,1fr)] sm:gap-4 [&>span:last-child]:font-medium [&>span:last-child]:break-words">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('Identifier')}</span>
                   <span>{account.identifierType}</span>
                 </div>
               </div>
@@ -904,46 +888,46 @@ export default function Register() {
           </div>
         )}
 
-        <div className={`stepper__actions ${step === steps.length - 1 ? 'stepper__actions--review' : ''}`}>
+        <div className={step === steps.length - 1 ? 'flex flex-col gap-3' : 'flex flex-col-reverse gap-3 sm:flex-row sm:justify-end'}>
           {step < steps.length - 1 ? (
             <>
               {step > 0 && (
-                <button className="button button--ghost" type="button" onClick={previousStep}>
+                <Button variant="outline" type="button" onClick={previousStep}>
                   {t('Back')}
-                </button>
+                </Button>
               )}
-              <button className="button" type="button" onClick={nextStep}>
+              <Button type="button" onClick={nextStep}>
                 {t('Next')}
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <div className="review-confirm">
-                <label className="confirm-row">
-                  <input
-                    type="checkbox"
+              <div className="flex flex-col gap-1 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-900">
+                <div className="inline-flex items-center gap-2 font-medium">
+                  <Checkbox
+                    id="confirmDetails"
                     checked={isConfirmed}
-                    onChange={(e) => {
-                      setIsConfirmed(e.target.checked);
+                    onCheckedChange={(value) => {
+                      setIsConfirmed(value === true);
                       clearError('confirm');
                     }}
-                  />{' '}
-                  I confirm the details are correct.
-                </label>
-                {fieldErrors.confirm && <span className="field__error">{fieldErrors.confirm}</span>}
+                  />
+                  <Label htmlFor="confirmDetails">I confirm the details are correct.</Label>
+                </div>
+                {fieldErrors.confirm && <FieldError>{fieldErrors.confirm}</FieldError>}
               </div>
-              <div className="stepper__buttons">
-                <button className="button button--ghost" type="button" onClick={previousStep}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+                <Button variant="outline" type="button" onClick={previousStep}>
                   {t('Back')}
-                </button>
-                <button className="button" type="submit" disabled={isSubmitting || !isConfirmed}>
+                </Button>
+                <Button type="submit" disabled={isSubmitting || !isConfirmed}>
                   {t('Confirm registration')}
-                </button>
+                </Button>
               </div>
             </>
           )}
         </div>
       </form>
-    </div>
+    </main>
   );
 }

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, RouterProvider, createBrowserRouter } from 'react-router-dom';
 import NavBar from './components/NavBar';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useI18n } from './context/I18nContext';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -13,10 +15,12 @@ import Advertise from './pages/Advertise';
 function Shell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="app-shell">
+    <div className="flex min-h-screen flex-col">
       <NavBar />
-      {children}
-      <footer className="footer">{t('Extra Income V1 • Sri Lanka')}</footer>
+      <div className="flex-1">{children}</div>
+      <footer className="border-t border-border/60 px-4 py-6 text-center text-sm text-muted-foreground">
+        {t('Extra Income V1 • Sri Lanka')}
+      </footer>
     </div>
   );
 }
@@ -26,13 +30,19 @@ function Problem({ title, message }: { title: string; message: string }) {
   const { t } = useI18n();
   return (
     <Shell>
-      <div className="container">
-        <div className="panel">
-          <h2>{t(title)}</h2>
-          <p>{t(message)}</p>
-          <Link className="button" to="/">{t('Back to Home')}</Link>
-        </div>
-      </div>
+      <main className="mx-auto w-full max-w-xl px-4 py-12">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">{t(title)}</CardTitle>
+            <CardDescription>{t(message)}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link to="/">{t('Back to Home')}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </main>
     </Shell>
   );
 }
