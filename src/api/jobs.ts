@@ -100,7 +100,8 @@ export async function fetchMyJobApplications(): Promise<AppliedJobResponse[]> {
   return apiRequest('/jobs/applications/me');
 }
 
-export type JobStatus = 'OPEN' | 'CLOSED';
+// HIDDEN is set by an admin (moderation); owners see it but cannot change it.
+export type JobStatus = 'OPEN' | 'CLOSED' | 'HIDDEN';
 export type CompanyApplicationAction = 'SHORTLISTED' | 'REJECTED' | 'HIRED';
 
 export async function updateJob(jobId: string, payload: JobPostPayload): Promise<JobPostResponse> {

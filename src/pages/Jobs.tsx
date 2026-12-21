@@ -20,6 +20,7 @@ import {
 } from '../api/jobs';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import ReportButton from '../components/ReportButton';
 import { fetchActiveAds, type ActiveAdResponse } from '../api/ads';
 import { fetchCompanySectors, fetchJobContractTypes } from '../api/metadata';
 
@@ -127,18 +128,6 @@ const formatMoney = (value?: number | null) => {
   return `LKR ${Number(value).toLocaleString('en-LK')}`;
 };
 
-const formatDate = (value: string) => {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return parsed.toLocaleDateString('en-LK', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  });
-};
-
 const normalizeOptional = (value: string) => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
@@ -213,7 +202,7 @@ const normalizeExternalUrl = (value?: string | null) => {
 
 export default function Jobs() {
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const [jobs, setJobs] = useState<JobPostResponse[]>([]);
   const [filters, setFilters] = useState<JobFilters>(initialFilters);
   const [form, setForm] = useState<JobFormState>(initialForm);
@@ -735,6 +724,7 @@ export default function Jobs() {
                     <h3>
                       {job.title}
                       {job.status === 'CLOSED' && <span className="job-tag" style={{ marginLeft: '0.5rem' }}>{t('Closed')}</span>}
+                      {job.status === 'HIDDEN' && <span className="job-tag job-tag--danger" style={{ marginLeft: '0.5rem' }}>{t('Hidden by admin')}</span>}
                     </h3>
                     <p className="job-company">{job.companyName}</p>
                   </div>
@@ -787,6 +777,7 @@ export default function Jobs() {
                         />
                       </div>
                     )}
+                    <ReportButton targetType="JOB" targetId={job.id} targetName={job.title} />
                     <button
                       className="button"
                       type="button"
@@ -814,14 +805,16 @@ export default function Jobs() {
                     <button className="button button--ghost" type="button" onClick={() => handleStartEdit(job)}>
                       {t('Edit')}
                     </button>
-                    <button
-                      className="button button--ghost"
-                      type="button"
-                      disabled={busyActionId === job.id}
-                      onClick={() => handleToggleJobStatus(job)}
-                    >
-                      {job.status === 'OPEN' ? t('Close job') : t('Reopen job')}
-                    </button>
+                    {job.status !== 'HIDDEN' && (
+                      <button
+                        className="button button--ghost"
+                        type="button"
+                        disabled={busyActionId === job.id}
+                        onClick={() => handleToggleJobStatus(job)}
+                      >
+                        {job.status === 'OPEN' ? t('Close job') : t('Reopen job')}
+                      </button>
+                    )}
                     <button
                       className="button button--ghost"
                       type="button"
@@ -890,6 +883,11 @@ export default function Jobs() {
                           ) : applicant.status !== 'WITHDRAWN' && (
                             <span className="job-date">{t('No CV uploaded')}</span>
                           )}
+                          <ReportButton
+                            targetType="APPLICATION"
+                            targetId={applicant.applicationId}
+                            targetName={applicant.fullName}
+                          />
                           {(companyActionsByStatus[applicant.status] ?? []).map((action) => (
                             <button
                               key={action.status}

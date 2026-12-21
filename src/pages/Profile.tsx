@@ -11,10 +11,8 @@ import { useAuth } from '../context/AuthContext';
 
 const LICENSE_LABELS: Record<string, string> = { LIGHT: 'Light vehicle', HEAVY: 'Heavy vehicle' };
 
-// Parse yyyy-mm-dd as a local date so the day doesn't shift by time zone.
-const formatDate = (value: string) =>
-  value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' }) : value;
 import { useI18n } from '../context/I18nContext';
+import MyReports from '../components/MyReports';
 
 const COUNTRY_CODE = '+94';
 
@@ -68,7 +66,7 @@ interface CompanyState {
 
 export default function Profile() {
   const { user, token, refresh } = useAuth();
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1011,7 +1009,7 @@ export default function Profile() {
         ]
       }
     ];
-  }, [role, company, individual, t]);
+  }, [role, company, individual, t, formatDate]);
 
   if (!role) {
     return null;
@@ -1061,6 +1059,7 @@ export default function Profile() {
                 </div>
               </section>
             ))}
+            <MyReports />
           </div>
         </section>
       )}

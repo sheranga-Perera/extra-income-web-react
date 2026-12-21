@@ -978,6 +978,28 @@ a {
   color: #334155;
 }
 
+.job-tag--danger {
+  border-color: #fecaca;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.report-dialog {
+  width: min(520px, 100%);
+}
+
+/* Grid children default to min-width:auto and would push the dialog wider than a phone screen */
+.report-dialog > * {
+  min-width: 0;
+}
+
+.report-dialog__hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .hire-grid {
   display: grid;
   gap: 1rem;
