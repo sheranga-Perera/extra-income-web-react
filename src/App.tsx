@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BriefcaseBusiness } from 'lucide-react';
 import { Link, RouterProvider, createBrowserRouter } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import { Button } from '@/components/ui/button';
@@ -18,8 +19,20 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <NavBar />
       <div className="flex-1">{children}</div>
-      <footer className="border-t border-border/60 px-4 py-6 text-center text-sm text-muted-foreground">
-        {t('Extra Income V1 • Sri Lanka')}
+      <footer className="border-t border-border/60 bg-white/50">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <span className="flex size-6 items-center justify-center rounded-md bg-amber-400 text-slate-900">
+              <BriefcaseBusiness className="size-3.5" aria-hidden="true" />
+            </span>
+            <span>{t('Part-time work across Sri Lanka')}</span>
+          </div>
+          <nav aria-label={t('Footer')} className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link className="hover:text-foreground" to="/">{t('Home')}</Link>
+            <Link className="hover:text-foreground" to="/jobs">{t('Jobs')}</Link>
+            <span>{t('Extra Income V1 • Sri Lanka')}</span>
+          </nav>
+        </div>
       </footer>
     </div>
   );

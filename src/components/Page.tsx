@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export function PageContainer({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -17,10 +18,13 @@ export function PageHeader({ title, description, aside }: { title: ReactNode; de
 }
 
 /** A small label over a value (job meta, application details). */
-export function Meta({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function Meta({ label, icon: Icon, children }: { label: ReactNode; icon?: LucideIcon; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
+      <span className="flex items-center gap-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {Icon && <Icon className="size-3.5 text-amber-600" aria-hidden="true" />}
+        {label}
+      </span>
       <span className="text-sm break-words">{children}</span>
     </div>
   );

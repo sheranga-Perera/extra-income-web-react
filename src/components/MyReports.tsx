@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { fetchMyReports, reportReasonLabels, type ReportResponse } from '../api/reports';
 import { useI18n } from '../context/I18nContext';
 import Notice from './Notice';
 import { Meta, MetaGrid } from './Page';
+import StatusBadge from './StatusBadge';
 
 const statusLabels: Record<ReportResponse['status'], string> = {
   OPEN: 'Under review',
@@ -39,7 +39,7 @@ export default function MyReports() {
                 <h4 className="font-semibold">{report.targetLabel || t('No longer available')}</h4>
                 <p className="text-sm text-muted-foreground">{t(reportReasonLabels[report.reason])}</p>
               </div>
-              <Badge variant={report.status === 'OPEN' ? 'secondary' : 'outline'}>{t(statusLabels[report.status])}</Badge>
+              <StatusBadge status={report.status} label={t(statusLabels[report.status])} />
             </div>
             <MetaGrid>
               <Meta label={t('Reported')}>{formatDate(report.createdAt)}</Meta>

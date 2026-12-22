@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Clock, FileText, Inbox, MapPin, Search, SearchX, SlidersHorizontal, Timer, UsersRound } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AppliedJobResponse,
   applyForJob,
@@ -29,8 +30,12 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
+import { Skeleton } from '@/components/ui/skeleton';
+import EmptyState from '../components/EmptyState';
+import InitialAvatar from '../components/InitialAvatar';
 import Notice from '../components/Notice';
-import { GateCard, PageContainer, PageHeader } from '../components/Page';
+import { GateCard, Meta, MetaGrid, PageContainer, PageHeader } from '../components/Page';
+import StatusBadge from '../components/StatusBadge';
 
 interface JobFilters {
   q: string;
@@ -66,6 +71,13 @@ const initialFilters: JobFilters = {
   minRate: '',
   maxRate: ''
 };
+
+const moreFilterKeys: (keyof JobFilters)[] = ['category', 'sector', 'contractType', 'contractDuration', 'minRate', 'maxRate'];
+
+// Descriptions longer than this are clamped to 3 lines with a "Show more" toggle.
+const LONG_DESCRIPTION = 220;
+
+const enter = 'animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 motion-reduce:animate-none';
 
 const initialForm: JobFormState = {
   title: '',
@@ -211,8 +223,16 @@ const normalizeExternalUrl = (value?: string | null) => {
 export default function Jobs() {
   const { user } = useAuth();
   const { t, formatDate } = useI18n();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [jobs, setJobs] = useState<JobPostResponse[]>([]);
-  const [filters, setFilters] = useState<JobFilters>(initialFilters);
+  // Home's sector shortcuts link here as /jobs?sector=…
+  const [filters, setFilters] = useState<JobFilters>(() => ({
+    ...initialFilters,
+    q: searchParams.get('q') ?? '',
+    sector: searchParams.get('sector') ?? ''
+  }));
+  const [showMoreFilters, setShowMoreFilters] = useState(() => Boolean(searchParams.get('sector')));
+  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
   const [form, setForm] = useState<JobFormState>(initialForm);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,6 +256,7 @@ export default function Jobs() {
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
 
+  const activeMoreFilters = moreFilterKeys.filter((key) => filters[key].trim()).length;
   const canCreate = user?.role === 'COMPANY' || user?.role === 'ADMIN';
   const canViewApplicants = user?.role === 'COMPANY';
   const canApply = user?.role === 'INDIVIDUAL';
@@ -335,6 +356,8 @@ export default function Jobs() {
 
   const handleClear = () => {
     setFilters(initialFilters);
+    // Drop ?sector=/?q= from Home's shortcuts so a reload doesn't re-apply them.
+    setSearchParams({}, { replace: true });
     if (!user) {
       return;
     }
@@ -552,17 +575,53 @@ export default function Jobs() {
         aside={loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobs.length })}
       />
 
-      <form className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs" onSubmit={handleSearch}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field>
-            <FieldLabel htmlFor="jobQuery">{t('Search')}</FieldLabel>
-            <Input
-              id="jobQuery"
-              placeholder={t('Search by title, job provider, or description')}
-              value={filters.q}
-              onChange={(event) => setFilters((prev) => ({ ...prev, q: event.target.value }))}
-            />
+      <form className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs" onSubmit={handleSearch} role="search">
+        <div className="flex flex-col gap-2 md:flex-row md:items-end">
+          <Field className="md:flex-[2]">
+            <FieldLabel htmlFor="jobQuery" className="sr-only">{t('Search')}</FieldLabel>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                id="jobQuery"
+                className="h-9 pl-8"
+                placeholder={t('Search by title, job provider, or description')}
+                value={filters.q}
+                onChange={(event) => setFilters((prev) => ({ ...prev, q: event.target.value }))}
+              />
+            </div>
           </Field>
+          <Field className="md:flex-1">
+            <FieldLabel htmlFor="jobLocation" className="sr-only">{t('Location')}</FieldLabel>
+            <div className="relative">
+              <MapPin className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                id="jobLocation"
+                className="h-9 pl-8"
+                placeholder={t('Colombo, Kandy, Galle')}
+                value={filters.location}
+                onChange={(event) => setFilters((prev) => ({ ...prev, location: event.target.value }))}
+              />
+            </div>
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="lg">{t('Search')}</Button>
+            <Button
+              variant="outline"
+              size="lg"
+              type="button"
+              aria-expanded={showMoreFilters}
+              aria-controls="moreJobFilters"
+              onClick={() => setShowMoreFilters((open) => !open)}
+            >
+              <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
+              {t('More filters')}
+              {activeMoreFilters > 0 && <Badge className="ml-0.5 bg-amber-400 text-slate-900">{activeMoreFilters}</Badge>}
+            </Button>
+            <Button variant="ghost" size="lg" type="button" onClick={handleClear}>{t('Clear')}</Button>
+          </div>
+        </div>
+        {showMoreFilters && (
+          <div id="moreJobFilters" className="grid gap-4 border-t pt-4 sm:grid-cols-2 lg:grid-cols-3 animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
           <Field>
             <FieldLabel htmlFor="jobCategory">{t('Category')}</FieldLabel>
             <Input
@@ -584,15 +643,6 @@ export default function Jobs() {
                 <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
               ))}
             </NativeSelect>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="jobLocation">{t('Location')}</FieldLabel>
-            <Input
-              id="jobLocation"
-              placeholder={t('Colombo, Kandy, Galle')}
-              value={filters.location}
-              onChange={(event) => setFilters((prev) => ({ ...prev, location: event.target.value }))}
-            />
           </Field>
           <Field>
             <FieldLabel htmlFor="jobContractType">{t('Contract type')}</FieldLabel>
@@ -638,11 +688,8 @@ export default function Jobs() {
               onChange={(event) => setFilters((prev) => ({ ...prev, maxRate: event.target.value }))}
             />
           </Field>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit">{t('Search')}</Button>
-          <Button variant="outline" type="button" onClick={handleClear}>{t('Clear')}</Button>
-        </div>
+          </div>
+        )}
       </form>
 
       {canApply && (
@@ -658,12 +705,14 @@ export default function Jobs() {
           </div>
           {appliedJobsError && <Notice error>{t(appliedJobsError)}</Notice>}
           {!appliedJobsLoading && appliedJobs.length === 0 && !appliedJobsError && (
-            <Notice>{t('You have not applied for any jobs yet.')}</Notice>
+            <EmptyState icon={Inbox} title={t('You have not applied for any jobs yet.')}>
+              {t('Jobs you apply for will show up here with their status.')}
+            </EmptyState>
           )}
           {appliedJobs.length > 0 && (
             <div className="flex flex-col gap-3">
               {appliedJobs.map((application) => (
-                <article key={application.applicationId} className="grid gap-3 rounded-lg border bg-white p-4 text-sm sm:grid-cols-[2fr_repeat(3,minmax(0,1fr))] sm:items-center [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
+                <article key={application.applicationId} className="grid gap-3 rounded-lg border border-l-4 border-l-amber-300 bg-white p-4 text-sm sm:grid-cols-[2fr_repeat(3,minmax(0,1fr))] sm:items-center [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
                   <div>
                     <h4>{application.job.title}</h4>
                     <p>{application.job.companyName}</p>
@@ -674,7 +723,7 @@ export default function Jobs() {
                   </div>
                   <div>
                     <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Status')}</span>
-                    <span>{t(applicationStatusLabels[application.status] ?? application.status)}</span>
+                    <StatusBadge status={application.status} label={t(applicationStatusLabels[application.status] ?? application.status)} />
                   </div>
                   <div>
                     <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('CV')}</span>
@@ -702,53 +751,85 @@ export default function Jobs() {
         <section className="flex min-w-0 flex-col gap-4">
           {error && <Notice error>{t(error)}</Notice>}
           {applicationNotice && <Notice>{applicationNotice}</Notice>}
-          {!loading && jobs.length === 0 && (
-            <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs items-center text-center">
-              <h3>{t('No matching jobs')}</h3>
-              <p>{t('Try adjusting your search filters.')}</p>
+          {loading && jobs.length === 0 && [0, 1, 2].map((index) => (
+            <div key={index} className="flex flex-col gap-4 rounded-xl border bg-white p-5" aria-hidden="true">
+              <div className="flex gap-3">
+                <Skeleton className="size-11 rounded-xl" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton className="h-5 w-1/2" />
+                  <Skeleton className="h-4 w-1/3" />
+                </div>
+                <Skeleton className="h-6 w-20" />
+              </div>
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-4/5" />
             </div>
+          ))}
+          {!loading && jobs.length === 0 && (
+            <EmptyState icon={SearchX} title={t('No matching jobs')}>
+              {t('Try adjusting your search filters.')}
+            </EmptyState>
           )}
-          {jobs.map((job) => {
+          {jobs.map((job, index) => {
             const tags = [job.category, job.sector, job.location].filter(Boolean) as string[];
             const isApplied = Boolean(job.applied);
             const isApplying = applyingJobId === job.id;
             const cvRequirement = job.cvRequirement ?? 'NOT_REQUIRED';
             const showCvUpload = canApply && cvRequirement !== 'NOT_REQUIRED' && !isApplied;
+            const description = job.description ?? '';
+            const isLong = description.length > LONG_DESCRIPTION || description.split('\n').length > 4;
+            const descriptionOpen = Boolean(expandedDescriptions[job.id]);
             return (
-              <article key={job.id} className="flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-xs">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3>
+              <article
+                key={job.id}
+                className={`flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-xs transition-[box-shadow,border-color] hover:border-amber-200 hover:shadow-md ${enter}`}
+                style={{ animationDelay: `${Math.min(index, 5) * 60}ms` }}
+              >
+                <div className="flex items-start gap-3">
+                  <InitialAvatar name={job.companyName} />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="mb-0.5">
                       {job.title}
                       {job.status === 'CLOSED' && <Badge variant="secondary" className="ml-2 align-middle">{t('Closed')}</Badge>}
                       {job.status === 'HIDDEN' && <Badge variant="destructive" className="ml-2 align-middle">{t('Hidden by admin')}</Badge>}
                     </h3>
-                    <p className="text-sm text-muted-foreground">{job.companyName}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {job.companyName}
+                      <span aria-hidden="true"> · </span>
+                      {formatDate(job.createdAt)}
+                    </p>
                   </div>
-                  <span className="text-sm text-muted-foreground">{formatDate(job.createdAt)}</span>
-                </div>
-                <p className="text-sm whitespace-pre-line">{job.description}</p>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 text-sm [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
-                  <div>
-                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Hours per week')}</span>
-                    <span>{job.hoursPerWeek ?? t('Not set')}</span>
-                  </div>
-                  <div>
-                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Hourly rate')}</span>
-                    <span>{t(formatMoney(job.hourlyRate))}</span>
-                  </div>
-                  <div>
-                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Contract')}</span>
-                    <span>
-                      {job.contractType ? `${job.contractType} • ` : ''}
-                      {job.contractDuration}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('CV')}</span>
-                    <span>{t(cvRequirementLabels[cvRequirement])}</span>
+                  <div className="shrink-0 text-right">
+                    <span className="block text-lg leading-tight font-bold">{t(formatMoney(job.hourlyRate))}</span>
+                    <span className="text-xs text-muted-foreground">{t('per hour')}</span>
                   </div>
                 </div>
+                <div>
+                  <p id={`job-desc-${job.id}`} className={`text-sm whitespace-pre-line ${isLong && !descriptionOpen ? 'line-clamp-3' : ''}`}>
+                    {description}
+                  </p>
+                  {isLong && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      type="button"
+                      className="h-auto px-0"
+                      aria-expanded={descriptionOpen}
+                      aria-controls={`job-desc-${job.id}`}
+                      onClick={() => setExpandedDescriptions((prev) => ({ ...prev, [job.id]: !descriptionOpen }))}
+                    >
+                      {descriptionOpen ? t('Show less') : t('Show more')}
+                    </Button>
+                  )}
+                </div>
+                <MetaGrid>
+                  <Meta icon={Clock} label={t('Hours per week')}>{job.hoursPerWeek ?? t('Not set')}</Meta>
+                  <Meta icon={Timer} label={t('Contract')}>
+                    {job.contractType ? `${job.contractType} • ` : ''}
+                    {job.contractDuration}
+                  </Meta>
+                  <Meta icon={FileText} label={t('CV')}>{t(cvRequirementLabels[cvRequirement])}</Meta>
+                </MetaGrid>
                 {tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {tags.map((tag) => (
@@ -823,18 +904,19 @@ export default function Jobs() {
                     {applicantsError && <Notice error>{t(applicantsError)}</Notice>}
                     {applicantsLoadingJobId === job.id && <Notice>{t('Loading applicants...')}</Notice>}
                     {applicantsByJobId[job.id]?.length === 0 && applicantsLoadingJobId !== job.id && (
-                      <Notice>{t('No applicants yet.')}</Notice>
+                      <EmptyState icon={UsersRound} title={t('No applicants yet.')} />
                     )}
                     {applicantsByJobId[job.id]?.map((applicant) => (
                       <article key={applicant.applicationId} className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
+                        <div className="flex flex-wrap items-start gap-3">
+                          <InitialAvatar name={applicant.fullName} className="size-9 text-base" />
+                          <div className="min-w-0 flex-1">
                             <h4>{applicant.fullName || t('Unnamed applicant')}</h4>
-                            <p>{applicant.profession || t('Profession not specified')}</p>
+                            <p className="text-sm text-muted-foreground">{applicant.profession || t('Profession not specified')}</p>
                           </div>
-                          <div>
-                            <Badge variant="secondary">{t(applicationStatusLabels[applicant.status] ?? applicant.status)}</Badge>
-                            <span className="text-sm text-muted-foreground"> {formatDate(applicant.appliedAt)}</span>
+                          <div className="flex flex-col items-end gap-1">
+                            <StatusBadge status={applicant.status} label={t(applicationStatusLabels[applicant.status] ?? applicant.status)} />
+                            <span className="text-xs text-muted-foreground">{formatDate(applicant.appliedAt)}</span>
                           </div>
                         </div>
                         {applicant.status === 'WITHDRAWN' ? (
