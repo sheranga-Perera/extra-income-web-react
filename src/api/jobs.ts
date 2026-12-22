@@ -78,6 +78,10 @@ export async function fetchJobs(params: {
   return apiRequest(`/jobs${suffix}`);
 }
 
+export async function fetchJob(jobId: string): Promise<JobPostResponse> {
+  return apiRequest(`/jobs/${encodeURIComponent(jobId)}`);
+}
+
 export async function createJob(payload: JobPostPayload): Promise<JobPostResponse> {
   return apiRequest('/jobs', {
     method: 'POST',

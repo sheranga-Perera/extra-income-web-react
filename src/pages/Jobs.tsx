@@ -1,6 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { Clock, FileText, Inbox, MapPin, Search, SearchX, SlidersHorizontal, Timer, UsersRound } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { FormEvent, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowLeft, Building2, Clock, FileText, Inbox, MapPin, Plus, Search, SearchX, SlidersHorizontal, Tag, Timer, UsersRound
+} from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AppliedJobResponse,
   applyForJob,
@@ -8,6 +10,7 @@ import {
   createJob,
   CvRequirement,
   deleteJob,
+  fetchJob,
   fetchJobApplicants,
   fetchJobs,
   fetchMyJobApplications,
@@ -74,8 +77,8 @@ const initialFilters: JobFilters = {
 
 const moreFilterKeys: (keyof JobFilters)[] = ['category', 'sector', 'contractType', 'contractDuration', 'minRate', 'maxRate'];
 
-// Descriptions longer than this are clamped to 3 lines with a "Show more" toggle.
-const LONG_DESCRIPTION = 220;
+// Same breakpoint as Tailwind `lg`: below it the list and the detail are separate screens.
+const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
 
 const enter = 'animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 motion-reduce:animate-none';
 
@@ -232,7 +235,14 @@ export default function Jobs() {
     sector: searchParams.get('sector') ?? ''
   }));
   const [showMoreFilters, setShowMoreFilters] = useState(() => Boolean(searchParams.get('sector')));
-  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
+  const { jobId } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // A job opened by link that isn't in the current list (filtered out, or from My applications).
+  const [fetchedJob, setFetchedJob] = useState<JobPostResponse | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
   const [form, setForm] = useState<JobFormState>(initialForm);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -245,7 +255,6 @@ export default function Jobs() {
   const [appliedJobsLoading, setAppliedJobsLoading] = useState(false);
   const [appliedJobsError, setAppliedJobsError] = useState<string | null>(null);
   const [applicantsByJobId, setApplicantsByJobId] = useState<Record<string, JobApplicantResponse[]>>({});
-  const [expandedApplicantsJobId, setExpandedApplicantsJobId] = useState<string | null>(null);
   const [applicantsLoadingJobId, setApplicantsLoadingJobId] = useState<string | null>(null);
   const [applicantsError, setApplicantsError] = useState<string | null>(null);
   const [ads, setAds] = useState<ActiveAdResponse[]>([]);
@@ -346,6 +355,41 @@ export default function Jobs() {
       .finally(() => setAdsLoading(false));
   }, [user, showAds]);
 
+  const listedJob = jobId ? jobs.find((job) => job.id === jobId) : undefined;
+  // Desktop shows the first job when none is chosen; phones show only the list.
+  const selectedJob = jobId ? listedJob ?? (fetchedJob?.id === jobId ? fetchedJob : null) : jobs[0] ?? null;
+  const showDetailScreen = Boolean(jobId) || composing;
+  const jobLink = (id: string) => ({ pathname: `/jobs/${id}`, search: location.search });
+
+  useEffect(() => {
+    if (!user || !jobId || listedJob || loading) {
+      return;
+    }
+    setDetailError(null);
+    fetchJob(jobId)
+      .then(setFetchedJob)
+      .catch((err) => setDetailError(err instanceof Error ? err.message : t('Failed to load jobs.')));
+  }, [user, jobId, Boolean(listedJob), loading]);
+
+  useEffect(() => {
+    // On phones the detail replaces the list: start at the top and move focus to the job title.
+    if (jobId && !isWide()) {
+      window.scrollTo(0, 0);
+      detailHeadingRef.current?.focus();
+    }
+  }, [jobId, Boolean(selectedJob)]);
+
+  useEffect(() => {
+    if (canViewApplicants && selectedJob && !composing) {
+      loadApplicants(selectedJob.id).catch(() => undefined);
+    }
+  }, [canViewApplicants, selectedJob?.id, composing]);
+
+  const replaceJob = (updated: JobPostResponse) => {
+    setJobs((prev) => prev.map((existing) => (existing.id === updated.id ? updated : existing)));
+    setFetchedJob((prev) => (prev?.id === updated.id ? updated : prev));
+  };
+
   const handleSearch = (event: FormEvent) => {
     event.preventDefault();
     if (!user) {
@@ -418,6 +462,7 @@ export default function Jobs() {
         setFormSuccess(t('Job posted successfully.'));
       }
       setForm(initialForm);
+      setComposing(false);
       await loadJobs(filters);
     } catch (err) {
       const message = err instanceof Error ? err.message : t('Failed to save job post.');
@@ -448,9 +493,7 @@ export default function Jobs() {
 
       const cvDocument = cvFile ? await readFileAsDataUrl(cvFile) : undefined;
       await applyForJob(job.id, { cvDocument });
-      setJobs((prev) => prev.map((existingJob) => (
-        existingJob.id === job.id ? { ...existingJob, applied: true } : existingJob
-      )));
+      replaceJob({ ...job, applied: true });
       setApplicationCvFiles((prev) => ({ ...prev, [job.id]: null }));
       setApplicationNotice(t('Application submitted.'));
       await loadMyApplications();
@@ -462,25 +505,15 @@ export default function Jobs() {
     }
   };
 
-  const handleToggleApplicants = async (jobId: string) => {
-    if (!canViewApplicants) {
+  const loadApplicants = async (id: string) => {
+    if (applicantsByJobId[id]) {
       return;
     }
     setApplicantsError(null);
-    if (expandedApplicantsJobId === jobId) {
-      setExpandedApplicantsJobId(null);
-      return;
-    }
-
-    setExpandedApplicantsJobId(jobId);
-    if (applicantsByJobId[jobId]) {
-      return;
-    }
-
-    setApplicantsLoadingJobId(jobId);
+    setApplicantsLoadingJobId(id);
     try {
-      const data = await fetchJobApplicants(jobId);
-      setApplicantsByJobId((prev) => ({ ...prev, [jobId]: data }));
+      const data = await fetchJobApplicants(id);
+      setApplicantsByJobId((prev) => ({ ...prev, [id]: data }));
     } catch (err) {
       const message = err instanceof Error ? err.message : t('Failed to load applicants.');
       setApplicantsError(message);
@@ -489,18 +522,23 @@ export default function Jobs() {
     }
   };
 
-  const handleStartEdit = (job: JobPostResponse) => {
-    setEditingJobId(job.id);
-    setForm(toFormState(job));
+  const openForm = (job: JobPostResponse | null) => {
+    setEditingJobId(job?.id ?? null);
+    setForm(job ? toFormState(job) : initialForm);
     setFormError(null);
     setFormSuccess(null);
-    document.getElementById('jobTitle')?.focus();
+    setComposing(true);
+    if (!isWide()) {
+      window.scrollTo(0, 0);
+    }
+    requestAnimationFrame(() => document.getElementById('jobTitle')?.focus());
   };
 
   const handleCancelEdit = () => {
     setEditingJobId(null);
     setForm(initialForm);
     setFormError(null);
+    setComposing(false);
   };
 
   const runAction = async (actionId: string, action: () => Promise<void>, fallbackError: string) => {
@@ -517,8 +555,7 @@ export default function Jobs() {
   };
 
   const handleToggleJobStatus = (job: JobPostResponse) => runAction(job.id, async () => {
-    const updated = await updateJobStatus(job.id, job.status === 'OPEN' ? 'CLOSED' : 'OPEN');
-    setJobs((prev) => prev.map((existing) => (existing.id === job.id ? updated : existing)));
+    replaceJob(await updateJobStatus(job.id, job.status === 'OPEN' ? 'CLOSED' : 'OPEN'));
   }, t('Failed to update job status.'));
 
   const handleDeleteJob = (job: JobPostResponse) => {
@@ -530,6 +567,9 @@ export default function Jobs() {
       setJobs((prev) => prev.filter((existing) => existing.id !== job.id));
       if (editingJobId === job.id) {
         handleCancelEdit();
+      }
+      if (jobId === job.id) {
+        navigate({ pathname: '/jobs', search: location.search }, { replace: true });
       }
     }, t('Failed to delete job.'));
   };
@@ -561,19 +601,384 @@ export default function Jobs() {
   if (!user) {
     return (
       <GateCard title={t('Job Feed')} message={t('Login is required to browse job posts.')}>
-        <Link className={buttonVariants()} to="/login">{t('Login')}</Link>
+        <Link className={buttonVariants()} to="/login" state={{ from: location.pathname + location.search }}>{t('Login')}</Link>
         <Link className={buttonVariants({ variant: 'outline' })} to="/">{t('Back to Home')}</Link>
       </GateCard>
     );
   }
 
+  const renderDetail = (job: JobPostResponse) => {
+    const tags = [job.category, job.sector, job.location].filter(Boolean) as string[];
+    const isApplied = Boolean(job.applied);
+    const isApplying = applyingJobId === job.id;
+    const cvRequirement = job.cvRequirement ?? 'NOT_REQUIRED';
+    const showCvUpload = canApply && cvRequirement !== 'NOT_REQUIRED' && !isApplied;
+    const applicants = applicantsByJobId[job.id];
+    return (
+      <article key={job.id} aria-labelledby="job-detail-title" className="flex flex-col gap-5 rounded-xl border bg-white p-5 shadow-sm animate-in fade-in duration-200 motion-reduce:animate-none">
+        <div className="flex items-start gap-3">
+          <InitialAvatar name={job.companyName} className="size-14 text-2xl" />
+          <div className="min-w-0 flex-1">
+            <h2 id="job-detail-title" ref={detailHeadingRef} tabIndex={-1} className="mb-1 text-xl outline-none md:text-2xl">
+              {job.title}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {job.companyName}
+              <span aria-hidden="true"> · </span>
+              {formatDate(job.createdAt)}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {job.status === 'CLOSED' && <Badge variant="secondary">{t('Closed')}</Badge>}
+              {job.status === 'HIDDEN' && <Badge variant="destructive">{t('Hidden by admin')}</Badge>}
+              {isApplied && <StatusBadge status="APPLIED" label={t('Applied')} />}
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            <span className="block text-2xl leading-tight font-bold">{t(formatMoney(job.hourlyRate))}</span>
+            <span className="text-xs text-muted-foreground">{t('per hour')}</span>
+          </div>
+        </div>
+
+        {canApply && (
+          <div className="flex flex-wrap items-end gap-2">
+            {showCvUpload && (
+              <Field className="min-w-[min(100%,280px)] flex-1 w-auto">
+                <FieldLabel htmlFor={`job-cv-${job.id}`}>
+                  {cvRequirement === 'REQUIRED' ? t('CV (required)') : t('CV (optional)')}
+                </FieldLabel>
+                <Input
+                  id={`job-cv-${job.id}`}
+                  type="file"
+                  accept=".pdf,.doc,.docx,image/*"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setApplicationCvFiles((prev) => ({ ...prev, [job.id]: file }));
+                  }}
+                />
+              </Field>
+            )}
+            <ReportButton targetType="JOB" targetId={job.id} targetName={job.title} />
+            <Button
+              type="button"
+              disabled={isApplied || isApplying}
+              onClick={() => handleApply(job)}
+            >
+              {isApplied ? t('Applied') : isApplying ? t('Applying...') : t('Apply')}
+            </Button>
+          </div>
+        )}
+        {canViewApplicants && (
+          <div className="flex flex-wrap items-end gap-2">
+            <Button variant="outline" type="button" onClick={() => openForm(job)}>
+              {t('Edit')}
+            </Button>
+            {job.status !== 'HIDDEN' && (
+              <Button variant="outline"
+                type="button"
+                disabled={busyActionId === job.id}
+                onClick={() => handleToggleJobStatus(job)}
+              >
+                {job.status === 'OPEN' ? t('Close job') : t('Reopen job')}
+              </Button>
+            )}
+            <Button variant="outline"
+              type="button"
+              disabled={busyActionId === job.id}
+              onClick={() => handleDeleteJob(job)}
+            >
+              {t('Delete')}
+            </Button>
+          </div>
+        )}
+
+        <MetaGrid>
+          <Meta icon={Clock} label={t('Hours per week')}>{job.hoursPerWeek ?? t('Not set')}</Meta>
+          <Meta icon={Timer} label={t('Contract')}>
+            {job.contractType ? `${job.contractType} • ` : ''}
+            {job.contractDuration}
+          </Meta>
+          <Meta icon={FileText} label={t('CV')}>{t(cvRequirementLabels[cvRequirement])}</Meta>
+          {job.location && <Meta icon={MapPin} label={t('Location')}>{job.location}</Meta>}
+          {job.sector && <Meta icon={Building2} label={t('Sector')}>{job.sector}</Meta>}
+          {job.category && <Meta icon={Tag} label={t('Category')}>{job.category}</Meta>}
+        </MetaGrid>
+
+        <section className="flex flex-col gap-2 border-t pt-4">
+          <h3 className="mb-0 text-base">{t('About the job')}</h3>
+          <p className="text-sm leading-relaxed whitespace-pre-line">{job.description}</p>
+        </section>
+
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <Badge key={`${job.id}-${tag}`} variant="secondary">{tag}</Badge>
+            ))}
+          </div>
+        )}
+
+        {canViewApplicants && (
+          <section className="flex flex-col gap-3 border-t pt-4" aria-labelledby="job-applicants-title">
+            <h3 id="job-applicants-title" className="mb-0 text-base">
+              {t('Applicants')}{applicants ? ` (${applicants.length})` : ''}
+            </h3>
+            {applicantsError && <Notice error>{t(applicantsError)}</Notice>}
+            {applicantsLoadingJobId === job.id && <Notice>{t('Loading applicants...')}</Notice>}
+            {applicantsByJobId[job.id]?.length === 0 && applicantsLoadingJobId !== job.id && (
+              <EmptyState icon={UsersRound} title={t('No applicants yet.')} />
+            )}
+            {applicantsByJobId[job.id]?.map((applicant) => (
+              <article key={applicant.applicationId} className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
+                <div className="flex flex-wrap items-start gap-3">
+                  <InitialAvatar name={applicant.fullName} className="size-9 text-base" />
+                  <div className="min-w-0 flex-1">
+                    <h4>{applicant.fullName || t('Unnamed applicant')}</h4>
+                    <p className="text-sm text-muted-foreground">{applicant.profession || t('Profession not specified')}</p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <StatusBadge status={applicant.status} label={t(applicationStatusLabels[applicant.status] ?? applicant.status)} />
+                    <span className="text-xs text-muted-foreground">{formatDate(applicant.appliedAt)}</span>
+                  </div>
+                </div>
+                {applicant.status === 'WITHDRAWN' ? (
+                  <p className="text-sm text-muted-foreground">{t('Contact details hidden — this applicant withdrew.')}</p>
+                ) : (
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 text-sm [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
+                  <div>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Phone')}</span>
+                    <span>{applicant.phone || t('Not provided')}</span>
+                  </div>
+                  <div>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Email')}</span>
+                    <span>{applicant.email || t('Not provided')}</span>
+                  </div>
+                  <div>
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Location')}</span>
+                    <span>{applicant.location || t('Not provided')}</span>
+                  </div>
+                </div>
+                )}
+                {applicant.skills && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {applicant.skills.split(',').map((skill) => skill.trim()).filter(Boolean).map((skill) => (
+                      <Badge key={`${applicant.applicationId}-${skill}`} variant="secondary">{skill}</Badge>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-end gap-2">
+                  {applicant.cvUploaded && applicant.cvDocument ? (
+                    <a
+                      className={buttonVariants({ variant: 'outline' })}
+                      href={applicant.cvDocument}
+                      target="_blank"
+                      rel="noreferrer"
+                      download
+                    >
+                      {t('View CV')}
+                    </a>
+                  ) : applicant.status !== 'WITHDRAWN' && (
+                    <span className="text-sm text-muted-foreground">{t('No CV uploaded')}</span>
+                  )}
+                  <ReportButton
+                    targetType="APPLICATION"
+                    targetId={applicant.applicationId}
+                    targetName={applicant.fullName}
+                  />
+                  {(companyActionsByStatus[applicant.status] ?? []).map((action) => (
+                    <Button
+                      key={action.status}
+                      variant={action.status === 'REJECTED' ? 'outline' : 'default'}
+                      type="button"
+                      disabled={busyActionId === applicant.applicationId}
+                      onClick={() => handleApplicantAction(applicant, action.status)}
+                    >
+                      {t(action.label)}
+                    </Button>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+      </article>
+    );
+  };
+
+  let detail: ReactNode = null;
+  if (composing) {
+    detail = (
+<div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+              <h3>{editingJobId ? t('Edit job') : t('Post a job')}</h3>
+              <p className="text-sm text-muted-foreground">
+                {editingJobId
+                  ? t('Update the details of your job post.')
+                  : t('Job provider accounts can list open roles for job seekers.')}
+              </p>
+              {formError && <Notice error>{t(formError)}</Notice>}
+              <form className="flex flex-col gap-4" onSubmit={handleCreate}>
+                <Field>
+                  <FieldLabel htmlFor="jobTitle">{t('Job title')}</FieldLabel>
+                  <Input
+                    id="jobTitle"
+                    value={form.title}
+                    onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
+                    placeholder={t('Part-time barista')}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobDescription">{t('Description')}</FieldLabel>
+                  <Textarea
+                    id="jobDescription"
+                    rows={4}
+                    value={form.description}
+                    onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
+                    placeholder={t('Describe responsibilities, shift times, and requirements')}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobCategoryInput">{t('Category')}</FieldLabel>
+                  <Input
+                    id="jobCategoryInput"
+                    value={form.category}
+                    onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value }))}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobSectorInput">{t('Sector')}</FieldLabel>
+                  <NativeSelect className="w-full"
+                    id="jobSectorInput"
+                    value={form.sector}
+                    onChange={(event) => setForm((prev) => ({ ...prev, sector: event.target.value }))}
+                  >
+                    <NativeSelectOption value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</NativeSelectOption>
+                    {form.sector && !companySectors.includes(form.sector) && (
+                      <NativeSelectOption value={form.sector}>{form.sector}</NativeSelectOption>
+                    )}
+                    {companySectors.map((sector) => (
+                      <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobLocationInput">{t('Location')}</FieldLabel>
+                  <Input
+                    id="jobLocationInput"
+                    value={form.location}
+                    onChange={(event) => setForm((prev) => ({ ...prev, location: event.target.value }))}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobHours">{t('Hours per week')}</FieldLabel>
+                  <Input
+                    id="jobHours"
+                    type="number"
+                    min="1"
+                    max="168"
+                    step="1"
+                    value={form.hoursPerWeek}
+                    onChange={(event) => setForm((prev) => ({ ...prev, hoursPerWeek: event.target.value }))}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobRate">{t('Hourly rate (LKR)')}</FieldLabel>
+                  <Input
+                    id="jobRate"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={form.hourlyRate}
+                    onChange={(event) => setForm((prev) => ({ ...prev, hourlyRate: event.target.value }))}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobContractTypeInput">{t('Contract type')}</FieldLabel>
+                  <NativeSelect className="w-full"
+                    id="jobContractTypeInput"
+                    value={form.contractType}
+                    onChange={(event) => setForm((prev) => ({ ...prev, contractType: event.target.value }))}
+                  >
+                    <NativeSelectOption value="">{contractTypes.length > 0 ? t('Select contract type') : t('Loading contract types...')}</NativeSelectOption>
+                    {form.contractType && !contractTypes.includes(form.contractType) && (
+                      <NativeSelectOption value={form.contractType}>{form.contractType}</NativeSelectOption>
+                    )}
+                    {contractTypes.map((contractType) => (
+                      <NativeSelectOption key={contractType} value={contractType}>{contractType}</NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobContractDurationInput">{t('Contract duration')}</FieldLabel>
+                  <Input
+                    id="jobContractDurationInput"
+                    value={form.contractDuration}
+                    onChange={(event) => setForm((prev) => ({ ...prev, contractDuration: event.target.value }))}
+                    placeholder={t('3 months')}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="jobCvRequirement">{t('CV requirement')}</FieldLabel>
+                  <NativeSelect className="w-full"
+                    id="jobCvRequirement"
+                    value={form.cvRequirement}
+                    onChange={(event) => setForm((prev) => ({
+                      ...prev,
+                      cvRequirement: event.target.value as CvRequirement
+                    }))}
+                  >
+                    <NativeSelectOption value="REQUIRED">{t('Required')}</NativeSelectOption>
+                    <NativeSelectOption value="OPTIONAL">{t('Optional')}</NativeSelectOption>
+                    <NativeSelectOption value="NOT_REQUIRED">{t('Not Required')}</NativeSelectOption>
+                  </NativeSelect>
+                </Field>
+                <Button type="submit">{editingJobId ? t('Save changes') : t('Publish Job')}</Button>
+                <Button variant="outline" type="button" onClick={handleCancelEdit}>
+                  {t('Cancel')}
+                </Button>
+              </form>
+            </div>
+    );
+  } else if (selectedJob) {
+    detail = renderDetail(selectedJob);
+  } else if (jobId && detailError) {
+    detail = (
+      <EmptyState icon={SearchX} title={t('This job is not available')}>
+        {t('It may have been closed or removed.')}
+      </EmptyState>
+    );
+  } else if (jobId) {
+    detail = (
+      <div className="flex flex-col gap-4 rounded-xl border bg-white p-5" aria-hidden="true">
+        <div className="flex gap-3">
+          <Skeleton className="size-14 rounded-xl" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="h-4 w-1/3" />
+          </div>
+        </div>
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-4/6" />
+      </div>
+    );
+  }
+
   return (
     <PageContainer>
-      <PageHeader
-        title={t('Job Feed')}
-        description={t('Discover part-time opportunities and job provider postings.')}
-        aside={loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobs.length })}
-      />
+      <div className={showDetailScreen ? 'hidden lg:contents' : 'contents'}>
+        <PageHeader
+          title={t('Job Feed')}
+          description={t('Discover part-time opportunities and job provider postings.')}
+          aside={(
+            <div className="flex items-center gap-3">
+              <span>{loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobs.length })}</span>
+              {canCreate && !composing && (
+                <Button type="button" onClick={() => openForm(null)}>
+                  <Plus data-icon="inline-start" aria-hidden="true" />
+                  {t('Post a job')}
+                </Button>
+              )}
+            </div>
+          )}
+        />
 
       <form className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs" onSubmit={handleSearch} role="search">
         <div className="flex flex-col gap-2 md:flex-row md:items-end">
@@ -714,7 +1119,7 @@ export default function Jobs() {
               {appliedJobs.map((application) => (
                 <article key={application.applicationId} className="grid gap-3 rounded-lg border border-l-4 border-l-amber-300 bg-white p-4 text-sm sm:grid-cols-[2fr_repeat(3,minmax(0,1fr))] sm:items-center [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
                   <div>
-                    <h4>{application.job.title}</h4>
+                    <h4><Link className="hover:underline" to={jobLink(application.job.id)}>{application.job.title}</Link></h4>
                     <p>{application.job.companyName}</p>
                   </div>
                   <div>
@@ -746,23 +1151,22 @@ export default function Jobs() {
           )}
         </section>
       )}
+      </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section className="flex min-w-0 flex-col gap-4">
-          {error && <Notice error>{t(error)}</Notice>}
-          {applicationNotice && <Notice>{applicationNotice}</Notice>}
+      {error && <Notice error>{t(error)}</Notice>}
+      {applicationNotice && <Notice>{applicationNotice}</Notice>}
+      {formSuccess && !composing && <Notice>{formSuccess}</Notice>}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section aria-label={t('Job Feed')} className={`min-w-0 flex-col gap-3 ${showDetailScreen ? 'hidden lg:flex' : 'flex'}`}>
           {loading && jobs.length === 0 && [0, 1, 2].map((index) => (
-            <div key={index} className="flex flex-col gap-4 rounded-xl border bg-white p-5" aria-hidden="true">
-              <div className="flex gap-3">
-                <Skeleton className="size-11 rounded-xl" />
-                <div className="flex flex-1 flex-col gap-2">
-                  <Skeleton className="h-5 w-1/2" />
-                  <Skeleton className="h-4 w-1/3" />
-                </div>
-                <Skeleton className="h-6 w-20" />
+            <div key={index} className="flex gap-3 rounded-xl border bg-white p-4" aria-hidden="true">
+              <Skeleton className="size-11 rounded-xl" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-4 w-1/3" />
               </div>
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-5 w-16" />
             </div>
           ))}
           {!loading && jobs.length === 0 && (
@@ -770,358 +1174,63 @@ export default function Jobs() {
               {t('Try adjusting your search filters.')}
             </EmptyState>
           )}
-          {jobs.map((job, index) => {
-            const tags = [job.category, job.sector, job.location].filter(Boolean) as string[];
-            const isApplied = Boolean(job.applied);
-            const isApplying = applyingJobId === job.id;
-            const cvRequirement = job.cvRequirement ?? 'NOT_REQUIRED';
-            const showCvUpload = canApply && cvRequirement !== 'NOT_REQUIRED' && !isApplied;
-            const description = job.description ?? '';
-            const isLong = description.length > LONG_DESCRIPTION || description.split('\n').length > 4;
-            const descriptionOpen = Boolean(expandedDescriptions[job.id]);
-            return (
-              <article
-                key={job.id}
-                className={`flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-xs transition-[box-shadow,border-color] hover:border-amber-200 hover:shadow-md ${enter}`}
-                style={{ animationDelay: `${Math.min(index, 5) * 60}ms` }}
-              >
-                <div className="flex items-start gap-3">
-                  <InitialAvatar name={job.companyName} />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="mb-0.5">
-                      {job.title}
-                      {job.status === 'CLOSED' && <Badge variant="secondary" className="ml-2 align-middle">{t('Closed')}</Badge>}
-                      {job.status === 'HIDDEN' && <Badge variant="destructive" className="ml-2 align-middle">{t('Hidden by admin')}</Badge>}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {job.companyName}
-                      <span aria-hidden="true"> · </span>
-                      {formatDate(job.createdAt)}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <span className="block text-lg leading-tight font-bold">{t(formatMoney(job.hourlyRate))}</span>
-                    <span className="text-xs text-muted-foreground">{t('per hour')}</span>
-                  </div>
-                </div>
-                <div>
-                  <p id={`job-desc-${job.id}`} className={`text-sm whitespace-pre-line ${isLong && !descriptionOpen ? 'line-clamp-3' : ''}`}>
-                    {description}
-                  </p>
-                  {isLong && (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      type="button"
-                      className="h-auto px-0"
-                      aria-expanded={descriptionOpen}
-                      aria-controls={`job-desc-${job.id}`}
-                      onClick={() => setExpandedDescriptions((prev) => ({ ...prev, [job.id]: !descriptionOpen }))}
-                    >
-                      {descriptionOpen ? t('Show less') : t('Show more')}
-                    </Button>
-                  )}
-                </div>
-                <MetaGrid>
-                  <Meta icon={Clock} label={t('Hours per week')}>{job.hoursPerWeek ?? t('Not set')}</Meta>
-                  <Meta icon={Timer} label={t('Contract')}>
-                    {job.contractType ? `${job.contractType} • ` : ''}
-                    {job.contractDuration}
-                  </Meta>
-                  <Meta icon={FileText} label={t('CV')}>{t(cvRequirementLabels[cvRequirement])}</Meta>
-                </MetaGrid>
-                {tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {tags.map((tag) => (
-                      <Badge key={`${job.id}-${tag}`} variant="secondary">{tag}</Badge>
-                    ))}
-                  </div>
-                )}
-                {canApply && (
-                  <div className="flex flex-wrap items-end gap-2">
-                    {showCvUpload && (
-                      <Field className="min-w-[min(100%,280px)] flex-1 w-auto">
-                        <FieldLabel htmlFor={`job-cv-${job.id}`}>
-                          {cvRequirement === 'REQUIRED' ? t('CV (required)') : t('CV (optional)')}
-                        </FieldLabel>
-                        <Input
-                          id={`job-cv-${job.id}`}
-                          type="file"
-                          accept=".pdf,.doc,.docx,image/*"
-                          onChange={(event) => {
-                            const file = event.target.files?.[0] ?? null;
-                            setApplicationCvFiles((prev) => ({ ...prev, [job.id]: file }));
-                          }}
-                        />
-                      </Field>
-                    )}
-                    <ReportButton targetType="JOB" targetId={job.id} targetName={job.title} />
-                    <Button
-                      type="button"
-                      disabled={isApplied || isApplying}
-                      onClick={() => handleApply(job)}
-                    >
-                      {isApplied ? t('Applied') : isApplying ? t('Applying...') : t('Apply')}
-                    </Button>
-                  </div>
-                )}
-                {canViewApplicants && (
-                  <div className="flex flex-wrap items-end gap-2">
-                    <Button variant="outline"
-                      type="button"
-                      disabled={applicantsLoadingJobId === job.id}
-                      onClick={() => handleToggleApplicants(job.id)}
-                    >
-                      {applicantsLoadingJobId === job.id
-                        ? t('Loading applicants...')
-                        : expandedApplicantsJobId === job.id
-                          ? t('Hide applicants')
-                          : t('View applicants')}
-                    </Button>
-                    <Button variant="outline" type="button" onClick={() => handleStartEdit(job)}>
-                      {t('Edit')}
-                    </Button>
-                    {job.status !== 'HIDDEN' && (
-                      <Button variant="outline"
-                        type="button"
-                        disabled={busyActionId === job.id}
-                        onClick={() => handleToggleJobStatus(job)}
-                      >
-                        {job.status === 'OPEN' ? t('Close job') : t('Reopen job')}
-                      </Button>
-                    )}
-                    <Button variant="outline"
-                      type="button"
-                      disabled={busyActionId === job.id}
-                      onClick={() => handleDeleteJob(job)}
-                    >
-                      {t('Delete')}
-                    </Button>
-                  </div>
-                )}
-                {canViewApplicants && expandedApplicantsJobId === job.id && (
-                  <div className="flex flex-col gap-3 border-t pt-4">
-                    {applicantsError && <Notice error>{t(applicantsError)}</Notice>}
-                    {applicantsLoadingJobId === job.id && <Notice>{t('Loading applicants...')}</Notice>}
-                    {applicantsByJobId[job.id]?.length === 0 && applicantsLoadingJobId !== job.id && (
-                      <EmptyState icon={UsersRound} title={t('No applicants yet.')} />
-                    )}
-                    {applicantsByJobId[job.id]?.map((applicant) => (
-                      <article key={applicant.applicationId} className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
-                        <div className="flex flex-wrap items-start gap-3">
-                          <InitialAvatar name={applicant.fullName} className="size-9 text-base" />
-                          <div className="min-w-0 flex-1">
-                            <h4>{applicant.fullName || t('Unnamed applicant')}</h4>
-                            <p className="text-sm text-muted-foreground">{applicant.profession || t('Profession not specified')}</p>
-                          </div>
-                          <div className="flex flex-col items-end gap-1">
-                            <StatusBadge status={applicant.status} label={t(applicationStatusLabels[applicant.status] ?? applicant.status)} />
-                            <span className="text-xs text-muted-foreground">{formatDate(applicant.appliedAt)}</span>
-                          </div>
-                        </div>
-                        {applicant.status === 'WITHDRAWN' ? (
-                          <p className="text-sm text-muted-foreground">{t('Contact details hidden — this applicant withdrew.')}</p>
-                        ) : (
-                        <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 text-sm [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div]:gap-0.5">
-                          <div>
-                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Phone')}</span>
-                            <span>{applicant.phone || t('Not provided')}</span>
-                          </div>
-                          <div>
-                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Email')}</span>
-                            <span>{applicant.email || t('Not provided')}</span>
-                          </div>
-                          <div>
-                            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Location')}</span>
-                            <span>{applicant.location || t('Not provided')}</span>
-                          </div>
-                        </div>
+          <ul className="flex flex-col gap-3">
+            {jobs.map((job, index) => {
+              const selected = !composing && selectedJob?.id === job.id;
+              return (
+                <li key={job.id} className={enter} style={{ animationDelay: `${Math.min(index, 5) * 60}ms` }}>
+                  <Link
+                    to={jobLink(job.id)}
+                    aria-current={selected ? 'page' : undefined}
+                    className={`flex gap-3 rounded-xl border bg-white p-4 shadow-xs transition-[box-shadow,border-color] hover:border-amber-200 hover:shadow-md ${selected ? 'lg:border-amber-400 lg:ring-2 lg:ring-amber-100' : ''}`}
+                  >
+                    <InitialAvatar name={job.companyName} />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="mb-0.5 line-clamp-2 text-base">{job.title}</h3>
+                      <p className="truncate text-sm text-muted-foreground">{job.companyName}</p>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                        {job.location && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="size-3" aria-hidden="true" />
+                            {job.location}
+                          </span>
                         )}
-                        {applicant.skills && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {applicant.skills.split(',').map((skill) => skill.trim()).filter(Boolean).map((skill) => (
-                              <Badge key={`${applicant.applicationId}-${skill}`} variant="secondary">{skill}</Badge>
-                            ))}
-                          </div>
-                        )}
-                        <div className="flex flex-wrap items-end gap-2">
-                          {applicant.cvUploaded && applicant.cvDocument ? (
-                            <a
-                              className={buttonVariants({ variant: 'outline' })}
-                              href={applicant.cvDocument}
-                              target="_blank"
-                              rel="noreferrer"
-                              download
-                            >
-                              {t('View CV')}
-                            </a>
-                          ) : applicant.status !== 'WITHDRAWN' && (
-                            <span className="text-sm text-muted-foreground">{t('No CV uploaded')}</span>
-                          )}
-                          <ReportButton
-                            targetType="APPLICATION"
-                            targetId={applicant.applicationId}
-                            targetName={applicant.fullName}
-                          />
-                          {(companyActionsByStatus[applicant.status] ?? []).map((action) => (
-                            <Button
-                              key={action.status}
-                              variant={action.status === 'REJECTED' ? 'outline' : 'default'}
-                              type="button"
-                              disabled={busyActionId === applicant.applicationId}
-                              onClick={() => handleApplicantAction(applicant, action.status)}
-                            >
-                              {t(action.label)}
-                            </Button>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                        <span>{formatDate(job.createdAt)}</span>
+                        {job.status === 'CLOSED' && <Badge variant="secondary">{t('Closed')}</Badge>}
+                        {job.status === 'HIDDEN' && <Badge variant="destructive">{t('Hidden by admin')}</Badge>}
+                        {job.applied && <StatusBadge status="APPLIED" label={t('Applied')} />}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="block font-bold">{t(formatMoney(job.hourlyRate))}</span>
+                      <span className="text-xs text-muted-foreground">{t('per hour')}</span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </section>
 
-        {canCreate && (
-          <aside className="flex flex-col gap-4 lg:sticky lg:top-20 order-first lg:order-none">
-            <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
-              <h3>{editingJobId ? t('Edit job') : t('Post a job')}</h3>
-              <p className="text-sm text-muted-foreground">
-                {editingJobId
-                  ? t('Update the details of your job post.')
-                  : t('Job provider accounts can list open roles for job seekers.')}
-              </p>
-              {formError && <Notice error>{t(formError)}</Notice>}
-              {formSuccess && <Notice>{formSuccess}</Notice>}
-              <form className="flex flex-col gap-4" onSubmit={handleCreate}>
-                <Field>
-                  <FieldLabel htmlFor="jobTitle">{t('Job title')}</FieldLabel>
-                  <Input
-                    id="jobTitle"
-                    value={form.title}
-                    onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-                    placeholder={t('Part-time barista')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobDescription">{t('Description')}</FieldLabel>
-                  <Textarea
-                    id="jobDescription"
-                    rows={4}
-                    value={form.description}
-                    onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
-                    placeholder={t('Describe responsibilities, shift times, and requirements')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobCategoryInput">{t('Category')}</FieldLabel>
-                  <Input
-                    id="jobCategoryInput"
-                    value={form.category}
-                    onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value }))}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobSectorInput">{t('Sector')}</FieldLabel>
-                  <NativeSelect className="w-full"
-                    id="jobSectorInput"
-                    value={form.sector}
-                    onChange={(event) => setForm((prev) => ({ ...prev, sector: event.target.value }))}
-                  >
-                    <NativeSelectOption value="">{companySectors.length > 0 ? t('Select sector') : t('Loading sectors...')}</NativeSelectOption>
-                    {form.sector && !companySectors.includes(form.sector) && (
-                      <NativeSelectOption value={form.sector}>{form.sector}</NativeSelectOption>
-                    )}
-                    {companySectors.map((sector) => (
-                      <NativeSelectOption key={sector} value={sector}>{sector}</NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobLocationInput">{t('Location')}</FieldLabel>
-                  <Input
-                    id="jobLocationInput"
-                    value={form.location}
-                    onChange={(event) => setForm((prev) => ({ ...prev, location: event.target.value }))}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobHours">{t('Hours per week')}</FieldLabel>
-                  <Input
-                    id="jobHours"
-                    type="number"
-                    min="1"
-                    max="168"
-                    step="1"
-                    value={form.hoursPerWeek}
-                    onChange={(event) => setForm((prev) => ({ ...prev, hoursPerWeek: event.target.value }))}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobRate">{t('Hourly rate (LKR)')}</FieldLabel>
-                  <Input
-                    id="jobRate"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={form.hourlyRate}
-                    onChange={(event) => setForm((prev) => ({ ...prev, hourlyRate: event.target.value }))}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobContractTypeInput">{t('Contract type')}</FieldLabel>
-                  <NativeSelect className="w-full"
-                    id="jobContractTypeInput"
-                    value={form.contractType}
-                    onChange={(event) => setForm((prev) => ({ ...prev, contractType: event.target.value }))}
-                  >
-                    <NativeSelectOption value="">{contractTypes.length > 0 ? t('Select contract type') : t('Loading contract types...')}</NativeSelectOption>
-                    {form.contractType && !contractTypes.includes(form.contractType) && (
-                      <NativeSelectOption value={form.contractType}>{form.contractType}</NativeSelectOption>
-                    )}
-                    {contractTypes.map((contractType) => (
-                      <NativeSelectOption key={contractType} value={contractType}>{contractType}</NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobContractDurationInput">{t('Contract duration')}</FieldLabel>
-                  <Input
-                    id="jobContractDurationInput"
-                    value={form.contractDuration}
-                    onChange={(event) => setForm((prev) => ({ ...prev, contractDuration: event.target.value }))}
-                    placeholder={t('3 months')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="jobCvRequirement">{t('CV requirement')}</FieldLabel>
-                  <NativeSelect className="w-full"
-                    id="jobCvRequirement"
-                    value={form.cvRequirement}
-                    onChange={(event) => setForm((prev) => ({
-                      ...prev,
-                      cvRequirement: event.target.value as CvRequirement
-                    }))}
-                  >
-                    <NativeSelectOption value="REQUIRED">{t('Required')}</NativeSelectOption>
-                    <NativeSelectOption value="OPTIONAL">{t('Optional')}</NativeSelectOption>
-                    <NativeSelectOption value="NOT_REQUIRED">{t('Not Required')}</NativeSelectOption>
-                  </NativeSelect>
-                </Field>
-                <Button type="submit">{editingJobId ? t('Save changes') : t('Publish Job')}</Button>
-                {editingJobId && (
-                  <Button variant="outline" type="button" onClick={handleCancelEdit}>
-                    {t('Cancel')}
-                  </Button>
-                )}
-              </form>
-            </div>
-          </aside>
-        )}
+        <div className={`min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pb-2 ${showDetailScreen ? 'flex' : 'hidden lg:flex'}`}>
+          {showDetailScreen && (
+            <Link
+              to={{ pathname: '/jobs', search: location.search }}
+              onClick={(event) => {
+                // While the form is open, "back" closes it (and returns to the job being edited, if any).
+                if (composing) {
+                  event.preventDefault();
+                  handleCancelEdit();
+                }
+              }}
+              className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground lg:hidden"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t('Back to Jobs')}
+            </Link>
+          )}
+          {detail}
         {showAds && !adsError && (
-          <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
             <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -1183,8 +1292,8 @@ export default function Jobs() {
                 {t('Companies can submit paid ads from the Advertise page and confirm payment via WhatsApp.')}
               </p>
             </div>
-          </aside>
         )}
+        </div>
       </div>
     </PageContainer>
   );

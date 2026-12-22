@@ -452,4 +452,9 @@ export const translations: Record<string, Entry> = {
   'per hour': { si: 'පැයකට', ta: 'ஒரு மணிநேரத்திற்கு' },
   'Show more': { si: 'තවත් පෙන්වන්න', ta: 'மேலும் காட்டு' },
   'Show less': { si: 'අඩුවෙන් පෙන්වන්න', ta: 'குறைவாகக் காட்டு' },
+  // Job detail (2026-12-22) — Claude-drafted SI/TA, user to review.
+  'About the job': { si: 'රැකියාව ගැන', ta: 'வேலை பற்றி' },
+  'This job is not available': { si: 'මෙම රැකියාව ලබා ගත නොහැක', ta: 'இந்த வேலை கிடைக்கவில்லை' },
+  'It may have been closed or removed.': { si: 'එය වසා දමා හෝ ඉවත් කර තිබිය හැක.', ta: 'இது மூடப்பட்டிருக்கலாம் அல்லது நீக்கப்பட்டிருக்கலாம்.' },
+  'Applicants': { si: 'අයදුම්කරුවන්', ta: 'விண்ணப்பதாரர்கள்' },
 };

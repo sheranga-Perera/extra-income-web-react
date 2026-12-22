@@ -96,7 +96,7 @@ export default function Hire() {
       >
         {!user ? (
           <>
-            <Button asChild><Link to="/login">{t('Login')}</Link></Button>
+            <Button asChild><Link to="/login" state={{ from: '/hire' }}>{t('Login')}</Link></Button>
             <Button asChild variant="outline"><Link to="/">{t('Back to Home')}</Link></Button>
           </>
         ) : (

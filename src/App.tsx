@@ -69,7 +69,7 @@ const pages: [string, ReactNode][] = [
   ['/login', <Login />],
   ['/register', <Register />],
   ['/profile', <Profile />],
-  ['/jobs', <Jobs />],
+  ['/jobs/:jobId?', <Jobs />],
   ['/hire', <Hire />],
   ['/advertise', <Advertise />]
 ];
