@@ -382,6 +382,7 @@ export const translations: Record<string, Entry> = {
   'Video': { si: 'වීඩියෝ', ta: 'வீடியோ' },
   'View CV': { si: 'CV බලන්න', ta: 'CV ஐப் பார்' },
   'View applicants': { si: 'අයදුම්කරුවන් බලන්න', ta: 'விண்ணப்பதாரர்களைப் பார்' },
+  'View job': { si: 'රැකියාව බලන්න', ta: 'வேலையைப் பார்' },
   'Views per day': { si: 'දිනකට දර්ශන', ta: 'நாளொன்றுக்குப் பார்வைகள்' },
   'Website': { si: 'වෙබ් අඩවිය', ta: 'இணையதளம்' },
   'WhatsApp agent: +94 77 000 0000': { si: 'WhatsApp නියෝජිත: +94 77 000 0000', ta: 'WhatsApp முகவர்: +94 77 000 0000' },
