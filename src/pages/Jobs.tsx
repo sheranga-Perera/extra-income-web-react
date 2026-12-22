@@ -79,8 +79,8 @@ const initialFilters: JobFilters = {
 
 const moreFilterKeys: (keyof JobFilters)[] = ['category', 'sector', 'contractType', 'contractDuration', 'minRate', 'maxRate'];
 
-// Same breakpoint as Tailwind `lg`: below it the list and the detail are separate screens.
-const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
+// Descriptions longer than this are clamped to 3 lines with a "Show more" toggle.
+const LONG_DESCRIPTION = 220;
 
 const enter = 'animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 motion-reduce:animate-none';
 
@@ -247,8 +247,10 @@ export default function Jobs() {
   // A job opened by link that isn't in the current list (filtered out, or from My applications).
   const [fetchedJob, setFetchedJob] = useState<JobPostResponse | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [composing, setComposing] = useState(false);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
+  // Where the list was scrolled to when a job was opened, so "Back to Jobs" returns there.
+  const listScrollRef = useRef(0);
+  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
   const [form, setForm] = useState<JobFormState>(initialForm);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -276,6 +278,7 @@ export default function Jobs() {
   const canViewApplicants = user?.role === 'COMPANY';
   const canApply = user?.role === 'INDIVIDUAL';
   const showAds = user?.role === 'INDIVIDUAL';
+  const showAside = canCreate || (showAds && !adsError);
 
   // page > 0 appends ("Load more") using the filters of the last search, not half-typed ones.
   const loadJobs = async (nextFilters: JobFilters, page = 0) => {
@@ -368,9 +371,7 @@ export default function Jobs() {
   }, [user, showAds]);
 
   const listedJob = jobId ? jobs.find((job) => job.id === jobId) : undefined;
-  // Desktop shows the first job when none is chosen; phones show only the list.
-  const selectedJob = jobId ? listedJob ?? (fetchedJob?.id === jobId ? fetchedJob : null) : jobs[0] ?? null;
-  const showDetailScreen = Boolean(jobId) || composing;
+  const selectedJob = jobId ? listedJob ?? (fetchedJob?.id === jobId ? fetchedJob : null) : null;
   const jobLink = (id: string) => ({ pathname: `/jobs/${id}`, search: location.search });
 
   useEffect(() => {
@@ -384,18 +385,21 @@ export default function Jobs() {
   }, [user, jobId, Boolean(listedJob), loading]);
 
   useEffect(() => {
-    // On phones the detail replaces the list: start at the top and move focus to the job title.
-    if (jobId && !isWide()) {
+    // The job page replaces the list: start at the top with focus on the job title.
+    // Back on the list, return to where the user was.
+    if (jobId) {
       window.scrollTo(0, 0);
       detailHeadingRef.current?.focus();
+    } else {
+      window.scrollTo(0, listScrollRef.current);
     }
   }, [jobId, Boolean(selectedJob)]);
 
   useEffect(() => {
-    if (canViewApplicants && selectedJob && !composing) {
+    if (canViewApplicants && selectedJob) {
       loadApplicants(selectedJob.id).catch(() => undefined);
     }
-  }, [canViewApplicants, selectedJob?.id, composing]);
+  }, [canViewApplicants, selectedJob?.id]);
 
   const replaceJob = (updated: JobPostResponse) => {
     setJobs((prev) => prev.map((existing) => (existing.id === updated.id ? updated : existing)));
@@ -474,7 +478,6 @@ export default function Jobs() {
         setFormSuccess(t('Job posted successfully.'));
       }
       setForm(initialForm);
-      setComposing(false);
       await loadJobs(filters);
     } catch (err) {
       const message = err instanceof Error ? err.message : t('Failed to save job post.');
@@ -540,10 +543,7 @@ export default function Jobs() {
     setForm(job ? toFormState(job) : initialForm);
     setFormError(null);
     setFormSuccess(null);
-    setComposing(true);
-    if (!isWide()) {
-      window.scrollTo(0, 0);
-    }
+    // Focusing the title also scrolls the form into view on phones.
     requestAnimationFrame(() => document.getElementById('jobTitle')?.focus());
   };
 
@@ -551,7 +551,6 @@ export default function Jobs() {
     setEditingJobId(null);
     setForm(initialForm);
     setFormError(null);
-    setComposing(false);
   };
 
   const runAction = async (actionId: string, action: () => Promise<void>, fallbackError: string) => {
@@ -823,10 +822,8 @@ export default function Jobs() {
     );
   };
 
-  let detail: ReactNode = null;
-  if (composing) {
-    detail = (
-<div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+  const jobForm = (
+            <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
               <h3>{editingJobId ? t('Edit job') : t('Post a job')}</h3>
               <p className="text-sm text-muted-foreground">
                 {editingJobId
@@ -834,6 +831,7 @@ export default function Jobs() {
                   : t('Job provider accounts can list open roles for job seekers.')}
               </p>
               {formError && <Notice error>{t(formError)}</Notice>}
+              {formSuccess && <Notice>{formSuccess}</Notice>}
               <form className="flex flex-col gap-4" onSubmit={handleCreate}>
                 <Field>
                   <FieldLabel htmlFor="jobTitle">{t('Job title')}</FieldLabel>
@@ -950,13 +948,17 @@ export default function Jobs() {
                   </NativeSelect>
                 </Field>
                 <Button type="submit">{editingJobId ? t('Save changes') : t('Publish Job')}</Button>
-                <Button variant="outline" type="button" onClick={handleCancelEdit}>
-                  {t('Cancel')}
-                </Button>
+                {editingJobId && (
+                  <Button variant="outline" type="button" onClick={handleCancelEdit}>
+                    {t('Cancel')}
+                  </Button>
+                )}
               </form>
             </div>
-    );
-  } else if (selectedJob) {
+  );
+
+  let detail: ReactNode = null;
+  if (selectedJob) {
     detail = renderDetail(selectedJob);
   } else if (jobId && detailError) {
     detail = (
@@ -983,14 +985,15 @@ export default function Jobs() {
 
   return (
     <PageContainer>
-      <div className={showDetailScreen ? 'hidden lg:contents' : 'contents'}>
+      {!jobId && (
+        <>
         <PageHeader
           title={t('Job Feed')}
           description={t('Discover part-time opportunities and job provider postings.')}
           aside={(
             <div className="flex items-center gap-3">
               <span>{loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobsMeta?.totalElements ?? jobs.length })}</span>
-              {canCreate && !composing && (
+              {canCreate && (
                 <Button type="button" onClick={() => openForm(null)}>
                   <Plus data-icon="inline-start" aria-hidden="true" />
                   {t('Post a job')}
@@ -1177,22 +1180,38 @@ export default function Jobs() {
           />
         </section>
       )}
-      </div>
+        </>
+      )}
 
       {error && <Notice error>{t(error)}</Notice>}
       {applicationNotice && <Notice>{applicationNotice}</Notice>}
-      {formSuccess && !composing && <Notice>{formSuccess}</Notice>}
 
-      <div className={`grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${showAds ? 'xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_17rem]' : ''}`}>
-        <section aria-label={t('Job Feed')} className={`min-w-0 flex-col gap-3 ${showDetailScreen ? 'hidden lg:flex' : 'flex'}`}>
+      <div className={`grid items-start gap-6 ${showAside ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}`}>
+        {jobId ? (
+          <div className="flex min-w-0 flex-col gap-4">
+            <Link
+              to={{ pathname: '/jobs', search: location.search }}
+              className={`${buttonVariants({ variant: 'outline', size: 'sm' })} w-fit`}
+            >
+              <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+              {t('Back to Jobs')}
+            </Link>
+            {detail}
+          </div>
+        ) : (
+        <section aria-label={t('Job Feed')} className="flex min-w-0 flex-col gap-4">
           {loading && jobs.length === 0 && [0, 1, 2].map((index) => (
-            <div key={index} className="flex gap-3 rounded-xl border bg-white p-4" aria-hidden="true">
-              <Skeleton className="size-11 rounded-xl" />
-              <div className="flex flex-1 flex-col gap-2">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-4 w-1/3" />
+            <div key={index} className="flex flex-col gap-4 rounded-xl border bg-white p-5" aria-hidden="true">
+              <div className="flex gap-3">
+                <Skeleton className="size-11 rounded-xl" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton className="h-5 w-1/2" />
+                  <Skeleton className="h-4 w-1/3" />
+                </div>
+                <Skeleton className="h-6 w-20" />
               </div>
-              <Skeleton className="h-5 w-16" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-4/5" />
             </div>
           ))}
           {!loading && jobs.length === 0 && (
@@ -1200,42 +1219,146 @@ export default function Jobs() {
               {t('Try adjusting your search filters.')}
             </EmptyState>
           )}
-          <ul className="flex flex-col gap-3">
-            {jobs.map((job, index) => {
-              const selected = !composing && selectedJob?.id === job.id;
-              return (
-                <li key={job.id} className={enter} style={{ animationDelay: `${Math.min(index, 5) * 60}ms` }}>
-                  <Link
-                    to={jobLink(job.id)}
-                    aria-current={selected ? 'page' : undefined}
-                    className={`flex gap-3 rounded-xl border bg-white p-4 shadow-xs transition-[box-shadow,border-color] hover:border-amber-200 hover:shadow-md ${selected ? 'lg:border-amber-400 lg:ring-2 lg:ring-amber-100' : ''}`}
-                  >
-                    <InitialAvatar name={job.companyName} />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="mb-0.5 line-clamp-2 text-base">{job.title}</h3>
-                      <p className="truncate text-sm text-muted-foreground">{job.companyName}</p>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        {job.location && (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="size-3" aria-hidden="true" />
-                            {job.location}
-                          </span>
-                        )}
-                        <span>{formatDate(job.createdAt)}</span>
-                        {job.status === 'CLOSED' && <Badge variant="secondary">{t('Closed')}</Badge>}
-                        {job.status === 'HIDDEN' && <Badge variant="destructive">{t('Hidden by admin')}</Badge>}
-                        {job.applied && <StatusBadge status="APPLIED" label={t('Applied')} />}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <span className="block font-bold">{t(formatMoney(job.hourlyRate))}</span>
-                      <span className="text-xs text-muted-foreground">{t('per hour')}</span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {jobs.map((job, index) => {
+            const tags = [job.category, job.sector, job.location].filter(Boolean) as string[];
+            const isApplied = Boolean(job.applied);
+            const isApplying = applyingJobId === job.id;
+            const cvRequirement = job.cvRequirement ?? 'NOT_REQUIRED';
+            const showCvUpload = canApply && cvRequirement !== 'NOT_REQUIRED' && !isApplied;
+            const description = job.description ?? '';
+            const isLong = description.length > LONG_DESCRIPTION || description.split('\n').length > 4;
+            const descriptionOpen = Boolean(expandedDescriptions[job.id]);
+            const viewJob = (
+              <Link
+                className={buttonVariants({ variant: 'outline' })}
+                to={jobLink(job.id)}
+                onClick={() => { listScrollRef.current = window.scrollY; }}
+              >
+                {t('View job')}
+              </Link>
+            );
+            return (
+              <article
+                key={job.id}
+                className={`flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-xs transition-[box-shadow,border-color] hover:border-amber-200 hover:shadow-md ${enter}`}
+                style={{ animationDelay: `${Math.min(index, 5) * 60}ms` }}
+              >
+                <div className="flex items-start gap-3">
+                  <InitialAvatar name={job.companyName} />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="mb-0.5">
+                      <Link
+                        className="hover:underline"
+                        to={jobLink(job.id)}
+                        onClick={() => { listScrollRef.current = window.scrollY; }}
+                      >
+                        {job.title}
+                      </Link>
+                      {job.status === 'CLOSED' && <Badge variant="secondary" className="ml-2 align-middle">{t('Closed')}</Badge>}
+                      {job.status === 'HIDDEN' && <Badge variant="destructive" className="ml-2 align-middle">{t('Hidden by admin')}</Badge>}
+                      {isApplied && <StatusBadge status="APPLIED" label={t('Applied')} className="ml-2 align-middle" />}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {job.companyName}
+                      <span aria-hidden="true"> · </span>
+                      {formatDate(job.createdAt)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <span className="block text-lg leading-tight font-bold">{t(formatMoney(job.hourlyRate))}</span>
+                    <span className="text-xs text-muted-foreground">{t('per hour')}</span>
+                  </div>
+                </div>
+                <div>
+                  <p id={`job-desc-${job.id}`} className={`text-sm whitespace-pre-line ${isLong && !descriptionOpen ? 'line-clamp-3' : ''}`}>
+                    {description}
+                  </p>
+                  {isLong && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      type="button"
+                      className="h-auto px-0"
+                      aria-expanded={descriptionOpen}
+                      aria-controls={`job-desc-${job.id}`}
+                      onClick={() => setExpandedDescriptions((prev) => ({ ...prev, [job.id]: !descriptionOpen }))}
+                    >
+                      {descriptionOpen ? t('Show less') : t('Show more')}
+                    </Button>
+                  )}
+                </div>
+                <MetaGrid>
+                  <Meta icon={Clock} label={t('Hours per week')}>{job.hoursPerWeek ?? t('Not set')}</Meta>
+                  <Meta icon={Timer} label={t('Contract')}>
+                    {job.contractType ? `${job.contractType} • ` : ''}
+                    {job.contractDuration}
+                  </Meta>
+                  <Meta icon={FileText} label={t('CV')}>{t(cvRequirementLabels[cvRequirement])}</Meta>
+                </MetaGrid>
+                {tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {tags.map((tag) => (
+                      <Badge key={`${job.id}-${tag}`} variant="secondary">{tag}</Badge>
+                    ))}
+                  </div>
+                )}
+                {canApply && (
+                  <div className="flex flex-wrap items-end gap-2">
+                    {showCvUpload && (
+                      <Field className="min-w-[min(100%,280px)] flex-1 w-auto">
+                        <FieldLabel htmlFor={`job-cv-${job.id}`}>
+                          {cvRequirement === 'REQUIRED' ? t('CV (required)') : t('CV (optional)')}
+                        </FieldLabel>
+                        <Input
+                          id={`job-cv-${job.id}`}
+                          type="file"
+                          accept=".pdf,.doc,.docx,image/*"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0] ?? null;
+                            setApplicationCvFiles((prev) => ({ ...prev, [job.id]: file }));
+                          }}
+                        />
+                      </Field>
+                    )}
+                    <ReportButton targetType="JOB" targetId={job.id} targetName={job.title} />
+                    {viewJob}
+                    <Button
+                      type="button"
+                      disabled={isApplied || isApplying}
+                      onClick={() => handleApply(job)}
+                    >
+                      {isApplied ? t('Applied') : isApplying ? t('Applying...') : t('Apply')}
+                    </Button>
+                  </div>
+                )}
+                {canViewApplicants && (
+                  <div className="flex flex-wrap items-end gap-2">
+                    {viewJob}
+                    <Button variant="outline" type="button" onClick={() => openForm(job)}>
+                      {t('Edit')}
+                    </Button>
+                    {job.status !== 'HIDDEN' && (
+                      <Button variant="outline"
+                        type="button"
+                        disabled={busyActionId === job.id}
+                        onClick={() => handleToggleJobStatus(job)}
+                      >
+                        {job.status === 'OPEN' ? t('Close job') : t('Reopen job')}
+                      </Button>
+                    )}
+                    <Button variant="outline"
+                      type="button"
+                      disabled={busyActionId === job.id}
+                      onClick={() => handleDeleteJob(job)}
+                    >
+                      {t('Delete')}
+                    </Button>
+                  </div>
+                )}
+                {!canApply && !canViewApplicants && <div className="flex flex-wrap gap-2">{viewJob}</div>}
+              </article>
+            );
+          })}
           <LoadMore
             meta={jobsMeta}
             shown={jobs.length}
@@ -1243,30 +1366,17 @@ export default function Jobs() {
             onMore={() => loadJobs(searchedFilters, (jobsMeta?.page ?? 0) + 1)}
           />
         </section>
+        )}
 
-        <div className={`min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pb-2 ${showDetailScreen ? 'flex' : 'hidden lg:flex'}`}>
-          {showDetailScreen && (
-            <Link
-              to={{ pathname: '/jobs', search: location.search }}
-              onClick={(event) => {
-                // While the form is open, "back" closes it (and returns to the job being edited, if any).
-                if (composing) {
-                  event.preventDefault();
-                  handleCancelEdit();
-                }
-              }}
-              className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground lg:hidden"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              {t('Back to Jobs')}
-            </Link>
-          )}
-          {detail}
-        </div>
+        {canCreate && (
+          // Phones: the form comes first on the list (as before), after the job on a job page.
+          <aside className={`flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 ${jobId ? '' : 'order-first lg:order-none'}`}>
+            {jobForm}
+          </aside>
+        )}
 
         {showAds && !adsError && (
-          // Wide screens: own right-hand column next to the detail. Narrower: below the jobs (phones see it on the list screen).
-          <aside className="flex min-w-0 flex-col gap-4 lg:col-span-2 xl:sticky xl:top-20 xl:col-span-1">
+          <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20">
             <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <div>
