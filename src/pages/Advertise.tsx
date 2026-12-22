@@ -196,7 +196,7 @@ export default function Advertise() {
       >
         {!user ? (
           <>
-            <Button asChild><Link to="/login">{t('Login')}</Link></Button>
+            <Button asChild><Link to="/login" state={{ from: '/advertise' }}>{t('Login')}</Link></Button>
             <Button asChild variant="outline"><Link to="/">{t('Back to Home')}</Link></Button>
           </>
         ) : (

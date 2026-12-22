@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import PasswordInput from '../components/PasswordInput';
 import Notice from '../components/Notice';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,10 @@ export default function Login() {
   const { user, login, refresh } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Pages that require login pass { from } so the user lands back where they were (internal paths only).
+  const from = (location.state as { from?: unknown } | null)?.from;
+  const redirectTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/profile';
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +57,7 @@ export default function Login() {
     try {
       await login(username, password);
       await refresh();
-      navigate('/profile');
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -62,7 +66,7 @@ export default function Login() {
   };
 
   if (user) {
-    return <Navigate to="/profile" replace />;
+    return <Navigate to={redirectTo} replace />;
   }
 
   return (

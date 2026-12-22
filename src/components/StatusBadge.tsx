@@ -14,6 +14,7 @@ const toneByStatus: Record<string, keyof typeof tones> = {
   SUBMITTED: 'sky',
   SHORTLISTED: 'amber',
   HIRED: 'green',
+  APPLIED: 'green',
   REJECTED: 'red',
   WITHDRAWN: 'grey',
   OPEN: 'amber',
