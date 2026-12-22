@@ -1,3 +1,6 @@
+import { MapPin, SearchX } from 'lucide-react';
+import EmptyState from '../components/EmptyState';
+import InitialAvatar from '../components/InitialAvatar';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { searchIndividuals, IndividualSearchResponse } from '../api/hire';
@@ -143,26 +146,24 @@ export default function Hire() {
 
       {error && <Notice error>{t(error)}</Notice>}
       {!loading && !error && results.length === 0 && (
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle>{t('No matching candidates')}</CardTitle>
-            <CardDescription>{t('Try adjusting your search filters.')}</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState icon={SearchX} title={t('No matching candidates')}>
+          {t('Try adjusting your search filters.')}
+        </EmptyState>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
         {results.map((person) => {
           const skills = formatSkills(person.skills);
           return (
-            <Card key={person.id} className="bg-white">
+            <Card key={person.id} className="bg-white transition-[box-shadow,border-color] hover:border-amber-200 hover:shadow-md">
               <CardHeader>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start gap-3">
+                  <InitialAvatar name={person.fullName} />
+                  <div className="min-w-0 flex-1">
                     <CardTitle className="text-lg">{person.fullName || t('Unnamed candidate')}</CardTitle>
                     <CardDescription>{person.profession || t('Profession not specified')}</CardDescription>
                   </div>
-                  <Badge variant="outline">{person.location || t('Location not specified')}</Badge>
+                  <Badge variant="outline"><MapPin aria-hidden="true" />{person.location || t('Location not specified')}</Badge>
                 </div>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-4">

@@ -1,3 +1,4 @@
+import { Briefcase, BriefcaseBusiness, LogIn, LogOut, Megaphone, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -5,7 +6,17 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-muted ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'}`;
+  `relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors hover:bg-amber-50 hover:text-foreground after:absolute after:inset-x-2.5 after:-bottom-[0.6rem] after:h-0.5 after:rounded-full after:bg-amber-400 after:transition-opacity ${isActive ? 'text-foreground after:opacity-100' : 'text-muted-foreground after:opacity-0'}`;
+
+// Labels stay in the accessibility tree on phones but only show from `sm` up.
+function NavItem({ to, icon: Icon, label, showLabel = false }: { to: string; icon: LucideIcon; label: string; showLabel?: boolean }) {
+  return (
+    <NavLink to={to} className={navLinkClass} title={label}>
+      <Icon className="size-4" aria-hidden="true" />
+      <span className={showLabel ? undefined : 'sr-only sm:not-sr-only'}>{label}</span>
+    </NavLink>
+  );
+}
 
 export default function NavBar() {
   const { user, logout } = useAuth();
@@ -14,7 +25,12 @@ export default function NavBar() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-white/80 backdrop-blur">
       <nav className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-        <Link to="/" className="text-lg font-bold tracking-tight">{t('appName')}</Link>
+        <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-amber-400 text-slate-900 shadow-sm shadow-amber-200">
+            <BriefcaseBusiness className="size-4.5" aria-hidden="true" />
+          </span>
+          {t('appName')}
+        </Link>
         <div className="flex flex-wrap items-center gap-1">
           <NativeSelect
             size="sm"
@@ -27,19 +43,20 @@ export default function NavBar() {
             <NativeSelectOption value="ta">தமிழ்</NativeSelectOption>
           </NativeSelect>
           {!user ? (
-            <NavLink to="/login" className={navLinkClass}>{t('login')}</NavLink>
+            <NavItem to="/login" icon={LogIn} label={t('login')} showLabel />
           ) : (
             <>
-              <NavLink to="/jobs" className={navLinkClass}>{t('Jobs')}</NavLink>
+              <NavItem to="/jobs" icon={Briefcase} label={t('Jobs')} />
               {(user.role === 'COMPANY' || user.role === 'ADMIN') && (
                 <>
-                  <NavLink to="/hire" className={navLinkClass}>{t('Hire')}</NavLink>
-                  <NavLink to="/advertise" className={navLinkClass}>{t('Advertise')}</NavLink>
+                  <NavItem to="/hire" icon={UsersRound} label={t('Hire')} />
+                  <NavItem to="/advertise" icon={Megaphone} label={t('Advertise')} />
                 </>
               )}
-              <NavLink to="/profile" className={navLinkClass}>{t('profile')}</NavLink>
-              <Button size="sm" variant="outline" type="button" onClick={logout}>
-                {t('logout')}
+              <NavItem to="/profile" icon={UserRound} label={t('profile')} />
+              <Button size="sm" variant="outline" type="button" onClick={logout} title={t('logout')}>
+                <LogOut aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">{t('logout')}</span>
               </Button>
             </>
           )}
