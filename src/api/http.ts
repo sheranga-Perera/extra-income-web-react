@@ -73,3 +73,12 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   }
   return response.json() as Promise<T>;
 }
+
+/** One page of a list endpoint (backend `PageResponse`). */
+export interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}

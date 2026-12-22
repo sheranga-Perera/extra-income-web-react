@@ -39,6 +39,8 @@ import InitialAvatar from '../components/InitialAvatar';
 import Notice from '../components/Notice';
 import { GateCard, Meta, MetaGrid, PageContainer, PageHeader } from '../components/Page';
 import StatusBadge from '../components/StatusBadge';
+import LoadMore from '../components/LoadMore';
+import type { PageResponse } from '../api/http';
 
 interface JobFilters {
   q: string;
@@ -228,6 +230,10 @@ export default function Jobs() {
   const { t, formatDate } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [jobs, setJobs] = useState<JobPostResponse[]>([]);
+  const [jobsMeta, setJobsMeta] = useState<PageResponse<unknown> | null>(null);
+  const [searchedFilters, setSearchedFilters] = useState<JobFilters>(initialFilters);
+  const [appliedMeta, setAppliedMeta] = useState<PageResponse<unknown> | null>(null);
+  const [applicantsMeta, setApplicantsMeta] = useState<Record<string, PageResponse<unknown>>>({});
   // Home's sector shortcuts link here as /jobs?sector=…
   const [filters, setFilters] = useState<JobFilters>(() => ({
     ...initialFilters,
@@ -271,9 +277,13 @@ export default function Jobs() {
   const canApply = user?.role === 'INDIVIDUAL';
   const showAds = user?.role === 'INDIVIDUAL';
 
-  const loadJobs = async (nextFilters: JobFilters) => {
+  // page > 0 appends ("Load more") using the filters of the last search, not half-typed ones.
+  const loadJobs = async (nextFilters: JobFilters, page = 0) => {
     setLoading(true);
     setError(null);
+    if (page === 0) {
+      setSearchedFilters(nextFilters);
+    }
     try {
       const minRate = parseOptionalNumber(nextFilters.minRate);
       const maxRate = parseOptionalNumber(nextFilters.maxRate);
@@ -286,8 +296,9 @@ export default function Jobs() {
         contractDuration: nextFilters.contractDuration.trim() || undefined,
         minRate,
         maxRate
-      });
-      setJobs(data);
+      }, page);
+      setJobs((prev) => (page === 0 ? data.content : [...prev, ...data.content]));
+      setJobsMeta(data);
     } catch (err) {
       const message = err instanceof Error ? err.message : t('Failed to load jobs.');
       setError(message);
@@ -296,7 +307,7 @@ export default function Jobs() {
     }
   };
 
-  const loadMyApplications = async () => {
+  const loadMyApplications = async (page = 0) => {
     if (!canApply) {
       setAppliedJobs([]);
       return;
@@ -305,8 +316,9 @@ export default function Jobs() {
     setAppliedJobsLoading(true);
     setAppliedJobsError(null);
     try {
-      const data = await fetchMyJobApplications();
-      setAppliedJobs(data);
+      const data = await fetchMyJobApplications(page);
+      setAppliedJobs((prev) => (page === 0 ? data.content : [...prev, ...data.content]));
+      setAppliedMeta(data);
     } catch (err) {
       const message = err instanceof Error ? err.message : t('Failed to load applied jobs.');
       setAppliedJobsError(message);
@@ -505,15 +517,16 @@ export default function Jobs() {
     }
   };
 
-  const loadApplicants = async (id: string) => {
-    if (applicantsByJobId[id]) {
+  const loadApplicants = async (id: string, page = 0) => {
+    if (page === 0 && applicantsByJobId[id]) {
       return;
     }
     setApplicantsError(null);
     setApplicantsLoadingJobId(id);
     try {
-      const data = await fetchJobApplicants(id);
-      setApplicantsByJobId((prev) => ({ ...prev, [id]: data }));
+      const data = await fetchJobApplicants(id, page);
+      setApplicantsByJobId((prev) => ({ ...prev, [id]: page === 0 ? data.content : [...(prev[id] ?? []), ...data.content] }));
+      setApplicantsMeta((prev) => ({ ...prev, [id]: data }));
     } catch (err) {
       const message = err instanceof Error ? err.message : t('Failed to load applicants.');
       setApplicantsError(message);
@@ -565,6 +578,7 @@ export default function Jobs() {
     return runAction(job.id, async () => {
       await deleteJob(job.id);
       setJobs((prev) => prev.filter((existing) => existing.id !== job.id));
+      setJobsMeta((prev) => (prev ? { ...prev, totalElements: prev.totalElements - 1 } : prev));
       if (editingJobId === job.id) {
         handleCancelEdit();
       }
@@ -719,7 +733,7 @@ export default function Jobs() {
         {canViewApplicants && (
           <section className="flex flex-col gap-3 border-t pt-4" aria-labelledby="job-applicants-title">
             <h3 id="job-applicants-title" className="mb-0 text-base">
-              {t('Applicants')}{applicants ? ` (${applicants.length})` : ''}
+              {t('Applicants')}{applicantsMeta[job.id] ? ` (${applicantsMeta[job.id].totalElements})` : ''}
             </h3>
             {applicantsError && <Notice error>{t(applicantsError)}</Notice>}
             {applicantsLoadingJobId === job.id && <Notice>{t('Loading applicants...')}</Notice>}
@@ -797,6 +811,12 @@ export default function Jobs() {
                 </div>
               </article>
             ))}
+            <LoadMore
+              meta={applicantsMeta[job.id] ?? null}
+              shown={applicants?.length ?? 0}
+              loading={applicantsLoadingJobId === job.id}
+              onMore={() => loadApplicants(job.id, (applicantsMeta[job.id]?.page ?? 0) + 1)}
+            />
           </section>
         )}
       </article>
@@ -969,7 +989,7 @@ export default function Jobs() {
           description={t('Discover part-time opportunities and job provider postings.')}
           aside={(
             <div className="flex items-center gap-3">
-              <span>{loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobs.length })}</span>
+              <span>{loading ? t('Loading jobs...') : t(canViewApplicants ? '{count} jobs' : '{count} open roles', { count: jobsMeta?.totalElements ?? jobs.length })}</span>
               {canCreate && !composing && (
                 <Button type="button" onClick={() => openForm(null)}>
                   <Plus data-icon="inline-start" aria-hidden="true" />
@@ -1105,7 +1125,7 @@ export default function Jobs() {
               <p>{t('Jobs you have already applied for.')}</p>
             </div>
             <span className="text-sm font-medium text-muted-foreground">
-              {appliedJobsLoading ? t('Loading...') : t('{count} applications', { count: appliedJobs.length })}
+              {appliedJobsLoading ? t('Loading...') : t('{count} applications', { count: appliedMeta?.totalElements ?? appliedJobs.length })}
             </span>
           </div>
           {appliedJobsError && <Notice error>{t(appliedJobsError)}</Notice>}
@@ -1149,6 +1169,12 @@ export default function Jobs() {
               ))}
             </div>
           )}
+          <LoadMore
+            meta={appliedMeta}
+            shown={appliedJobs.length}
+            loading={appliedJobsLoading}
+            onMore={() => loadMyApplications((appliedMeta?.page ?? 0) + 1)}
+          />
         </section>
       )}
       </div>
@@ -1157,7 +1183,7 @@ export default function Jobs() {
       {applicationNotice && <Notice>{applicationNotice}</Notice>}
       {formSuccess && !composing && <Notice>{formSuccess}</Notice>}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className={`grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${showAds ? 'xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_17rem]' : ''}`}>
         <section aria-label={t('Job Feed')} className={`min-w-0 flex-col gap-3 ${showDetailScreen ? 'hidden lg:flex' : 'flex'}`}>
           {loading && jobs.length === 0 && [0, 1, 2].map((index) => (
             <div key={index} className="flex gap-3 rounded-xl border bg-white p-4" aria-hidden="true">
@@ -1210,6 +1236,12 @@ export default function Jobs() {
               );
             })}
           </ul>
+          <LoadMore
+            meta={jobsMeta}
+            shown={jobs.length}
+            loading={loading}
+            onMore={() => loadJobs(searchedFilters, (jobsMeta?.page ?? 0) + 1)}
+          />
         </section>
 
         <div className={`min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pb-2 ${showDetailScreen ? 'flex' : 'hidden lg:flex'}`}>
@@ -1230,7 +1262,11 @@ export default function Jobs() {
             </Link>
           )}
           {detail}
+        </div>
+
         {showAds && !adsError && (
+          // Wide screens: own right-hand column next to the detail. Narrower: below the jobs (phones see it on the list screen).
+          <aside className="flex min-w-0 flex-col gap-4 lg:col-span-2 xl:sticky xl:top-20 xl:col-span-1">
             <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -1292,8 +1328,8 @@ export default function Jobs() {
                 {t('Companies can submit paid ads from the Advertise page and confirm payment via WhatsApp.')}
               </p>
             </div>
+          </aside>
         )}
-        </div>
       </div>
     </PageContainer>
   );

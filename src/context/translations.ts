@@ -457,4 +457,7 @@ export const translations: Record<string, Entry> = {
   'This job is not available': { si: 'මෙම රැකියාව ලබා ගත නොහැක', ta: 'இந்த வேலை கிடைக்கவில்லை' },
   'It may have been closed or removed.': { si: 'එය වසා දමා හෝ ඉවත් කර තිබිය හැක.', ta: 'இது மூடப்பட்டிருக்கலாம் அல்லது நீக்கப்பட்டிருக்கலாம்.' },
   'Applicants': { si: 'අයදුම්කරුවන්', ta: 'விண்ணப்பதாரர்கள்' },
+  // Pagination (2026-12-22) — Claude-drafted SI/TA, user to review.
+  'Showing {shown} of {total}': { si: '{total} න් {shown} පෙන්වයි', ta: '{total} இல் {shown} காட்டப்படுகிறது' },
+  'Load more': { si: 'තවත් පූරණය කරන්න', ta: 'மேலும் ஏற்று' },
 };
