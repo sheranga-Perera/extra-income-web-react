@@ -1,4 +1,4 @@
-import { apiRequest } from './http';
+import { apiRequest, type PageResponse } from './http';
 
 export type CvRequirement = 'REQUIRED' | 'OPTIONAL' | 'NOT_REQUIRED';
 
@@ -64,7 +64,7 @@ export async function fetchJobs(params: {
   contractDuration?: string;
   minRate?: number | string;
   maxRate?: number | string;
-} = {}): Promise<JobPostResponse[]> {
+} = {}, page = 0): Promise<PageResponse<JobPostResponse>> {
   const query = new URLSearchParams();
   if (params.q) query.set('q', params.q);
   if (params.category) query.set('category', params.category);
@@ -74,6 +74,7 @@ export async function fetchJobs(params: {
   if (params.contractDuration) query.set('contractDuration', params.contractDuration);
   if (params.minRate !== undefined) query.set('minRate', String(params.minRate));
   if (params.maxRate !== undefined) query.set('maxRate', String(params.maxRate));
+  query.set('page', String(page));
   const suffix = query.toString() ? `?${query.toString()}` : '';
   return apiRequest(`/jobs${suffix}`);
 }
@@ -96,12 +97,12 @@ export async function applyForJob(jobId: string, payload: { cvDocument?: string 
   });
 }
 
-export async function fetchJobApplicants(jobId: string): Promise<JobApplicantResponse[]> {
-  return apiRequest(`/jobs/${jobId}/applications`);
+export async function fetchJobApplicants(jobId: string, page = 0): Promise<PageResponse<JobApplicantResponse>> {
+  return apiRequest(`/jobs/${jobId}/applications?page=${page}`);
 }
 
-export async function fetchMyJobApplications(): Promise<AppliedJobResponse[]> {
-  return apiRequest('/jobs/applications/me');
+export async function fetchMyJobApplications(page = 0): Promise<PageResponse<AppliedJobResponse>> {
+  return apiRequest(`/jobs/applications/me?page=${page}`);
 }
 
 // HIDDEN is set by an admin (moderation); owners see it but cannot change it.

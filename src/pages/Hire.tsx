@@ -1,3 +1,5 @@
+import LoadMore from '../components/LoadMore';
+import type { PageResponse } from '../api/http';
 import { MapPin, SearchX } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
 import InitialAvatar from '../components/InitialAvatar';
@@ -39,21 +41,28 @@ export default function Hire() {
   const { t } = useI18n();
   const [filters, setFilters] = useState<HireFilters>(initialFilters);
   const [results, setResults] = useState<IndividualSearchResponse[]>([]);
+  const [meta, setMeta] = useState<PageResponse<unknown> | null>(null);
+  const [searchedFilters, setSearchedFilters] = useState<HireFilters>(initialFilters);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const canHire = user?.role === 'COMPANY';
 
-  const loadResults = async (nextFilters: HireFilters) => {
+  // page > 0 appends ("Load more") using the filters of the last search.
+  const loadResults = async (nextFilters: HireFilters, page = 0) => {
     setLoading(true);
     setError(null);
+    if (page === 0) {
+      setSearchedFilters(nextFilters);
+    }
     try {
       const data = await searchIndividuals({
         skills: nextFilters.skills.trim() || undefined,
         location: nextFilters.location.trim() || undefined,
         profession: nextFilters.profession.trim() || undefined
-      });
-      setResults(data);
+      }, page);
+      setResults((prev) => (page === 0 ? data.content : [...prev, ...data.content]));
+      setMeta(data);
     } catch (err) {
       const message = err instanceof Error ? err.message : t('Failed to load candidates.');
       setError(message);
@@ -117,7 +126,7 @@ export default function Hire() {
       <PageHeader
         title={t('Hire Job Seekers')}
         description={t('Search job seekers by skills, location, and profession.')}
-        aside={loading ? t('Loading candidates...') : t('{count} candidates', { count: results.length })}
+        aside={loading ? t('Loading candidates...') : t('{count} candidates', { count: meta?.totalElements ?? results.length })}
       />
 
       <Card>
@@ -191,6 +200,7 @@ export default function Hire() {
           );
         })}
       </div>
+      <LoadMore meta={meta} shown={results.length} loading={loading} onMore={() => loadResults(searchedFilters, (meta?.page ?? 0) + 1)} />
     </PageContainer>
   );
 }
